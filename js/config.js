@@ -2,4 +2,4 @@
    NEVER put the service_role / secret key or the database password in this repo. */
 window.BB_CONFIG={url:"https://mnkjlwardfumltwrmyyu.supabase.co",key:"sb_publishable_7B4V25voq-tR0SpTezGceQ_pmSIERkY",
   /* Turn a button on only AFTER you enabled that provider in Supabase (see supabase/SETUP.md, "Sign in with Google"). */
-  providers:{google:true,apple:false}};
+  providers:{google:false,apple:false}};
