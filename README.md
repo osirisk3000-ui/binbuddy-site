@@ -1,4 +1,4 @@
-# BinBuddy (v16)
+# BinBuddy (v17)
 
 Snap your trash, find the right bin, earn points. Static site (GitHub Pages) + Supabase.
 
@@ -26,3 +26,8 @@ New look: dark by default (light still available), bold colour tiles, pill butto
 
 ## Tested vs not tested
 Smoke-tested in headless Chromium against a mock of Supabase (no page errors on any tab). Not tested on real phones, with real NFC stickers, or against your live project after this cleanup.
+
+## v17: motion and look
+- `js/motion.js`: the "catch" reward after Add to bin (item drops into the mascot, lid flips, points count up, coins burst; confetti on level-up; tap to skip), count-up numbers for points. All skipped when the phone asks for reduced motion.
+- Home: Scan is one big tile with a slow scan-line sweep; Find a bin and Leaderboard are quiet cards side by side. Rounded display font (Fredoka) for headings, numbers and buttons; Poppins stays for body text.
+- Mascot lid flips every few seconds; scan result card and leaderboard rows enter with a short spring. Service worker cache is `binbuddy-v17`.

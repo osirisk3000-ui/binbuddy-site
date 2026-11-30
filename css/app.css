@@ -305,3 +305,48 @@ nav button[data-v=scan] svg.i{width:30px;height:30px}nav button[data-v=scan][ari
  nav button[aria-current=true]{background:var(--card2);color:var(--pri2)}nav button[data-v=scan][aria-current=true]{background:linear-gradient(135deg,#ff8a00,#ffc533);color:#2a1b00}
  .tiles{grid-template-columns:repeat(3,1fr)}.t-scan{grid-column:span 3;min-height:140px}
 }
+
+/* ===== v17: rounder type, calmer home, motion ===== */
+h1,h2,h3,.big,.tile b,.fc-pts,.rw-pts,.rw-lvl,.btn,.pts{font-family:Fredoka,Poppins,system-ui,sans-serif}
+.big{font-weight:700;letter-spacing:0}.tile b{font-weight:600;letter-spacing:0}.btn{font-weight:600;letter-spacing:.2px}
+/* home: Scan is the one big action, the other two sit side by side and stay quiet */
+.tiles{grid-template-columns:1fr 1fr}
+.t-scan{grid-column:span 2;min-height:150px}.t-scan b{font-size:32px}.t-scan small{font-size:14px}
+.t-scan:after{display:none}
+.t-scan:before{content:"";position:absolute;left:0;right:0;top:8%;height:3px;background:linear-gradient(90deg,#fff0,#fffc,#fff0);box-shadow:0 0 16px 3px #fff7;animation:tsweep 3.4s ease-in-out infinite}
+@keyframes tsweep{0%{top:10%;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:90%;opacity:0}}
+.t-bin,.t-rank{background:var(--card);color:var(--ink);border:1px solid var(--line);min-height:132px;box-shadow:none}
+.t-bin:after,.t-rank:after{display:none}
+.t-bin .ti{background:#22d3ee26;color:#22d3ee}.t-rank .ti{background:#e879f926;color:#e879f9}
+.t-bin b,.t-rank b{font-size:21px}.t-bin small,.t-rank small{color:var(--mute);opacity:1}.t-bin small b{font-size:inherit;color:var(--ink)}
+.tile{transition:transform .18s cubic-bezier(.3,1.5,.5,1)}.tile:active{transform:scale(.96)}
+@media (min-width:900px){.tiles{grid-template-columns:2fr 1fr 1fr}.t-scan{grid-column:auto}}
+/* mascot: the lid flips up now and then */
+.mascot .lid{transform-box:fill-box;transform-origin:0 100%;animation:lidpeek 7s ease-in-out infinite}
+@keyframes lidpeek{0%,90%,100%{transform:rotate(0)}93%{transform:rotate(-14deg)}96%{transform:rotate(3deg)}}
+/* scan result and leaderboard answer your actions */
+#res{animation:resin .5s cubic-bezier(.3,1.3,.5,1)}@keyframes resin{from{opacity:0;transform:translateY(28px) scale(.97)}}
+.lb{animation:rowin .45s cubic-bezier(.3,1.2,.5,1) both;animation-delay:calc(var(--i,0)*55ms)}@keyframes rowin{from{opacity:0;transform:translateX(-18px)}}
+/* the catch: reward after Add to bin */
+.rw{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#05060bd9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:rwin .2s both;cursor:pointer}
+.rw.out{animation:rwout .23s both}@keyframes rwin{from{opacity:0}}@keyframes rwout{to{opacity:0}}
+.rw-stage{position:relative;width:260px;height:380px}
+.rw-item{position:absolute;left:50%;top:0;width:84px;height:84px;margin-left:-42px;border-radius:26px;display:grid;place-items:center;box-shadow:0 10px 30px #0008;animation:rwdrop .78s cubic-bezier(.55,0,.9,.55) both}
+.rw-item svg{width:58px;height:58px}
+@keyframes rwdrop{0%{transform:translateY(-90px) rotate(-16deg) scale(1.25);opacity:0}18%{opacity:1}100%{transform:translateY(150px) rotate(8deg) scale(.32);opacity:0}}
+.rw-can{position:absolute;left:50%;bottom:96px;width:150px;margin-left:-75px;transform-origin:50% 100%;animation:rwcan .55s .62s both}
+.rw-can .mascot{animation:none}.rw-can .lid{animation:rwlid .7s .5s both}
+@keyframes rwcan{0%{transform:scale(1)}28%{transform:scale(1.14,.84)}58%{transform:scale(.94,1.1)}100%{transform:scale(1)}}
+@keyframes rwlid{0%{transform:rotate(0)}30%{transform:rotate(-34deg)}100%{transform:rotate(0)}}
+.rw-pts{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:62px;font-weight:700;color:var(--sun);text-shadow:0 4px 0 #8a5d00;animation:rwpts .55s .8s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes rwpts{from{opacity:0;transform:translateY(26px) scale(.5)}}
+.rw-label{position:absolute;left:0;right:0;bottom:44px;text-align:center;color:#fff;font-weight:600;font-size:15px;animation:rwfade .4s 1.1s both}
+.rw-lvl{position:absolute;left:0;right:0;bottom:0;text-align:center;font-family:Fredoka,Poppins,sans-serif;font-size:30px;font-weight:700;color:#fff;animation:rwpts .55s 1.2s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes rwfade{from{opacity:0;transform:translateY(8px)}}
+.rw-fx{position:absolute;left:50%;top:160px;width:0;height:0}
+.rw-coin{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--sun);box-shadow:inset 0 -3px #c98f00;animation:rwcoin .95s var(--dl) cubic-bezier(.2,.8,.3,1) both}
+@keyframes rwcoin{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:1}70%{transform:translate(var(--dx),var(--dy)) scale(1)}100%{transform:translate(var(--dx),calc(var(--dy) + 70px)) scale(.8);opacity:0}}
+.rw-cfw{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.rw-cf{position:absolute;top:-24px;width:9px;height:15px;border-radius:2px;animation:rwcf var(--t) var(--d) ease-in both}
+@keyframes rwcf{to{transform:translateY(112vh) rotate(var(--r))}}
+.t-bin b,.t-rank b{font-size:19px}.t-bin,.t-rank{padding:16px 16px}
