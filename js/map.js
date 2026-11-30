@@ -32,7 +32,7 @@ new ResizeObserver(resize).observe(wrap);
 /* ---- base map: MapLibre + OpenFreeMap, kept in lockstep with our canvas camera ---- */
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)};
 const STYLES=[['auto','Auto (follows theme)'],['liberty','Liberty'],['bright','Bright'],['positron','Positron (light, minimal)'],['dark','Dark'],['fiord','Fiord']];
-let pick=(()=>{const v=store.get('bb3:mapstyle');return STYLES.some(x=>x[0]===v)?v:'auto'})(),found=null;
+const pick='auto';let found=null;
 const styleUrl=()=>'https://tiles.openfreemap.org/styles/'+(pick==='auto'?(isDark()?'dark':'liberty'):pick);
 const glZoom=()=>Math.log2(40075016.686*Math.cos(C.lat*Math.PI/180)/(512*C.mpp));
 function initBase(){if(gl||glErr||!hasView||!W)return;
@@ -102,9 +102,7 @@ function draw(t){t=t||0;g.setTransform(dpr,0,0,dpr,0,0);if(gl)g.clearRect(0,0,W,
  const L=vis().map(b=>({b,p:toS(b.lat,b.lng)})).filter(o=>o.p[0]>-30&&o.p[0]<W+30&&o.p[1]>-10&&o.p[1]<H+50).sort((a,c)=>a.p[1]-c.p[1]);
  let top=null;for(const o of L){if(o.b.id===sel){top=o;continue}pinShape(o.p[0],o.p[1],BINCOL[o.b.t],1,LET[o.b.t])}
  if(top){const[x,y]=top.p,p=(t/900)%1;g.strokeStyle='rgba(23,165,116,'+(.55*(1-p)).toFixed(2)+')';g.lineWidth=3;g.beginPath();g.ellipse(x,y,6+p*16,3+p*8,0,0,7);g.stroke();pinShape(x,y,BINCOL[top.b.t],1.3,LET[top.b.t])}
- if(lastBrg!==Math.round(C.brg*2)){lastBrg=Math.round(C.brg*2);$('compass').style.transform='rotate('+(-C.brg).toFixed(1)+'deg)'}
- const nice=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].find(s=>s/C.mpp>=60)||50000,k=nice+'|'+Math.round(nice/C.mpp);
- if(k!==lastScale){lastScale=k;$('scTxt').textContent=nice>=1000?nice/1000+' km':nice+' m';$('scBar').style.width=Math.round(nice/C.mpp)+'px'}}
+}
 /* ---- camera moves ---- */
 function jump(lat,lng,mpp){C.lat=lat;C.lng=lng;C.mpp=clampZ(mpp||C.mpp);hasView=true;$('mapHint').hidden=true;kick();tilesSoon()}
 function fly(lat,lng,mpp,ms){if(!hasView)return jump(lat,lng,mpp);const a={lat:C.lat,lng:C.lng,mpp:C.mpp},b={lat,lng,mpp:clampZ(mpp||C.mpp)},t0=performance.now(),d=ms||450;
@@ -213,9 +211,9 @@ function renderList(){const L=visList().map(b=>({b,d:me?dist(me.lat,me.lng,b.lat
  else h=`<p class="msg" style="margin:0 0 4px">${L.length} bin${L.length===1?'':'s'}${me?', nearest first':''}</p>`+L.map(({b,d})=>`<button class="li bl" data-id="${b.id}"><div style="width:38px;flex:none">${binSvgSmall(BINCOL[b.t]).replace('width="40" height="40"','width="38" height="38"')}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small>${b.t}${d!=null?' · '+fmt(d):''}</small> ${b.area==='inside'?`<span class="tagio in">Inside · ${esc(bldName(b.bid))}${floorOf(b.fid)?' · '+esc(floorOf(b.fid).label):''}</span>`:'<span class="tagio out">Outside</span>'}</div></button>`).join('');
  $('binList').innerHTML=h;$('binList').querySelectorAll('.bl').forEach(el=>el.onclick=()=>{select(+el.dataset.id,true);const b=bins.find(x=>x.id===+el.dataset.id);if(b&&b.area==='outside')wrap.scrollIntoView({behavior:'smooth',block:'center'})})}
 const LEGACY='id,name,category,lat,lng,created_by',NEWCOLS=LEGACY+',area,building_id,floor_id';
-function updateCount(err){const o=bins.filter(b=>b.area==='outside').length,i=bins.length-o,n=bins.length;
- $('mapCount').innerHTML=err?'<span>Couldn’t count the trash cans</span>':`<b>${n}</b> trash can${n===1?'':'s'} on campus <span>· ${o} outside (always open) · ${i} inside (may be closed)</span>`;
- $('homeBinsN').textContent=err?'–':n;$('homeBinsSub').textContent=err?'Trash cans on campus':`trash can${n===1?'':'s'} on campus · ${o} outside, ${i} inside`}
+function updateCount(err){const i=bins.filter(b=>b.area!=='outside').length,n=bins.length,w='trash can'+(n===1?'':'s')+' on campus';
+ $('mapCount').textContent=err?'Couldn’t count the trash cans':n+' '+w+(i?' · '+i+' inside':'');
+ $('homeBinsN').textContent=err?'–':n;$('homeBinsSub').textContent=err?'trash cans on campus':w.replace(/^trash cans?/,n===1?'trash can':'trash cans')}
 function loadBins(){if(loadP||!sb)return loadP;loading=true;renderList();
  loadP=(async()=>{
   try{let r=await sb.from('bins').select(NEWCOLS).not('lat','is',null).not('lng','is',null).order('id',{ascending:false}).limit(1000);
@@ -240,9 +238,8 @@ function locate(zoom){return new Promise(res=>{if(!navigator.geolocation){msg('L
 /* ---- adding bins ---- */
 function startPlacing(note){placing=true;deselect();$('crossPin').hidden=false;$('placeBar').hidden=false;$('addBtns').hidden=true;$('nearBtn').hidden=true;$('placeTxt').textContent=note||'Drag the map so the pin sits on the bin, then tap Place pin here.';kick()}
 function stopPlacing(){placing=false;$('crossPin').hidden=true;$('placeBar').hidden=true;$('nearBtn').hidden=false;refreshPerms()}
-$('binHere').onclick=async()=>{if(!canAdd())return;const m=await locate(false);if(!m)return;fly(m.lat,m.lng,.25,500);
+$('binHere').onclick=async()=>{if(!canAdd())return;const m=await locate(false);if(!m){if(hasView)startPlacing();return}fly(m.lat,m.lng,.25,500);
  startPlacing(m.acc>40?`GPS is only accurate to about ${Math.round(m.acc)} m here. Drag the map so the pin sits exactly on the bin.`:'Pin is at your spot. Nudge the map if needed, then tap Place pin here.')};
-$('binDrop').onclick=async()=>{if(!canAdd())return;if(!hasView){const m=await locate(true);if(!m)return}startPlacing()};
 $('placeNo').onclick=stopPlacing;
 $('placeOk').onclick=()=>{pend={lat:C.lat,lng:C.lng};stopPlacing();$('binWhere').textContent=(me?fmt(dist(me.lat,me.lng,pend.lat,pend.lng))+' from you. ':'')+'Pick the kind of bin it is.';
  $('binName').value='';$('binMsg').textContent='';$('mBin').classList.add('on')};
@@ -261,10 +258,6 @@ $('binSave').onclick=async()=>{if(!pend||saving)return;saving=true;$('binMsg').t
   closeAll();toast(fl?'Trash can added to '+fl.label+'.':'Bin added. Thanks for mapping it!');SFX.ok();pend=null;await loadBins();
   if(fl)openBuilding(fl.b,fl.id);else if(data&&data.id)select(data.id,false)}
  catch(e){$('binMsg').textContent=binErr(e);SFX.bad()}finally{saving=false}};
-/* ---- map style picker ---- */
-function renderStyleMenu(){const m=$('styleMenu');m.innerHTML=STYLES.map(([k,n])=>`<button data-k="${k}" class="${k===pick?'on':''}">${n}</button>`).join('');
- m.querySelectorAll('button').forEach(b=>b.onclick=()=>{pick=b.dataset.k;store.set('bb3:mapstyle',pick);m.hidden=true;renderStyleMenu();glKey='';kick()})}
-$('mapStyleBtn').onclick=()=>{const m=$('styleMenu');m.hidden=!m.hidden;if(!m.hidden)renderStyleMenu()};
 /* ---- search: your bins by name first, then places. Suggestions appear as you type (Photon, a free OpenStreetMap geocoder, no key);
    if Photon is down, pressing Search falls back to OpenStreetMap Nominatim. ---- */
 let srSeq=0,srTmr=0,srCtl=null,lastNom=0;
@@ -309,14 +302,11 @@ function listenOrient(){if(orientOn)return;orientOn=true;addEventListener('devic
 function requestCompass(){listenOrient(); // listening is harmless: iPhones send nothing until you allow it
  const D=window.DeviceOrientationEvent;
  if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='denied')msg('Compass access was denied, so the map can’t follow your direction. You can still rotate it with two fingers.')}).catch(()=>{})}
-$('mapAuto').onclick=()=>{requestCompass();setAuto(true);setTimeout(()=>{if(auto&&curHdg()==null)msg('This device didn’t give us a compass reading. Walk a few steps (we’ll use your direction of travel) or rotate with two fingers.');else if(auto)msg('')},2000)};
-$('compass').onclick=()=>{setAuto(false);const a=C.brg>180?C.brg-360:C.brg,t0=performance.now(),d=300;anim=t=>{const k=Math.min(1,((t||performance.now())-t0)/d);C.brg=((a*(1-(1-Math.pow(1-k,3)))%360)+360)%360;if(k>=1){C.brg=0;anim=null}};kick()};
-/* ---- inside / outside filter ---- */
-const AREA_NOTE={All:'Outside bins are always available. Inside bins can be unavailable if that area is closed.',Outside:'Outside bins are open to everyone, all day.',Inside:'Inside bins can be unavailable when the building or floor is closed. Tap a building to see its floors.'};
-function paintArea(){document.querySelectorAll('#areaSeg button').forEach(x=>x.classList.toggle('on',x.dataset.a===areaF));$('areaNote').textContent=AREA_NOTE[areaF]}
-document.querySelectorAll('#areaSeg button').forEach(b=>b.onclick=()=>{areaF=b.dataset.a;paintArea();if(sel!=null&&!vis().some(x=>x.id===sel))deselect();renderList();kick()});
+$('mapAuto').onclick=()=>{
+ if(auto){setAuto(false);const a=C.brg>180?C.brg-360:C.brg,t0=performance.now(),d=300;anim=t=>{const k=Math.min(1,((t||performance.now())-t0)/d);C.brg=((a*Math.pow(1-k,3)%360)+360)%360;if(k>=1){C.brg=0;anim=null}};kick();return} // already following you: snap north-up
+ requestCompass();setAuto(true);setTimeout(()=>{if(auto&&curHdg()==null)msg('This device didn’t give us a compass reading. Walk a few steps (we’ll use your direction of travel) or rotate with two fingers.');else if(auto)msg('')},2000)};
 /* ---- permissions ---- */
-function refreshPerms(){const a=canAdd();$('addBtns').hidden=!a||placing;$('addNote').hidden=a;$('adminBar').hidden=!canAdmin();renderList();renderInfo();if($('mBld').classList.contains('on'))renderBld()}
+function refreshPerms(){const a=canAdd();$('addBtns').hidden=!a||placing;renderList();renderInfo();if($('mBld').classList.contains('on'))renderBld()}
 /* ---- buildings and floors ---- */
 const bFloors=id=>floors.filter(f=>f.b===id).slice().sort((a,c)=>a.lv-c.lv||a.id-c.id);
 function floorLevel(label,id){const t=label.trim(),n=parseInt(t,10);if(/^-?\d+$/.test(t))return n;if(/^(b|basement|lower|lg|ll)/i.test(t))return -1;if(/^(g|ground|lobby)/i.test(t))return 0;const fl=bFloors(id);return fl.length?Math.max(...fl.map(f=>f.lv))+1:1}
@@ -357,11 +347,11 @@ $('binCancel').onclick=()=>{$('mBin').classList.remove('on');if(pend&&pend.floor
 $('nearBtn').onclick=async()=>{if(!me){const m=await locate(false);if(!m)return}const L=bins.filter(b=>b.area==='outside'&&inCat(b));if(!L.length){msg('No outside bins of that type yet.');return}msg('');
  const n=L.reduce((a,b)=>dist(me.lat,me.lng,b.lat,b.lng)<dist(me.lat,me.lng,a.lat,a.lng)?b:a);select(n.id,false);walkTo(n)};
 $('mapLoc').onclick=()=>{requestCompass();locate(true)};$('hintLoc').onclick=()=>{requestCompass();locate(true)};
-$('zIn').onclick=()=>hasView&&fly(C.lat,C.lng,C.mpp*.5,250);$('zOut').onclick=()=>hasView&&fly(C.lat,C.lng,C.mpp*2,250);
 document.querySelectorAll('#binSeg button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('#binSeg button').forEach(x=>x.classList.toggle('on',x===b));if(sel!=null&&!vis().some(x=>x.id===sel))deselect();renderList();kick()});
 new MutationObserver(()=>{readCol();kick()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCol();kick()});
-function open(){isOpen=true;readCol();resize();if(me)startWatch();$('mapHint').hidden=hasView;requestCompass();setAuto(auto);paintArea();refreshPerms();loadBins();syncBase();kick();tilesSoon()}
+function open(){isOpen=true;readCol();resize();if(me)startWatch();$('mapHint').hidden=hasView;requestCompass();setAuto(auto);refreshPerms();loadBins();syncBase();kick();tilesSoon()}
 function close(){isOpen=false;stopWatch();if(raf){cancelAnimationFrame(raf);raf=0}if(placing)stopPlacing()}
-readCol();paintArea();
+readCol();
+setTimeout(()=>{if(typeof S!=='undefined'&&S&&S.uid)loadBins()},0); // signed in before this file loaded: fetch the counts now
 return{open,close,load:()=>loadBins(),refreshPerms,refreshList:()=>renderList()}})();

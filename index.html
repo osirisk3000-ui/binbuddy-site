@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a1a2a"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0b12"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Snap your trash, find the right bin, earn points.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
@@ -17,7 +17,6 @@
 <label class="msg" for="suEmail">Campus email</label><input type="email" id="suEmail" autocomplete="email" inputmode="email">
 <label class="msg" for="suPass">Password (8+ characters)</label><input type="password" id="suPass" autocomplete="new-password">
 <label class="msg" for="suName">Choose a username</label><input type="text" id="suName" maxlength="20" autocomplete="nickname">
-<button class="btn out" id="suId">Link student ID (optional)</button><p class="msg" id="suIdMsg">Optional. You can also link it later in Profile.</p>
 <button class="btn sun" id="suGo" style="margin-top:14px">Create account</button><p class="msg" id="suMsg" role="status"></p></div><button class="btn out" data-back style="margin-top:12px">Back</button></section>
 <section class="screen" id="verify"><h2>Check your email</h2><div class="card"><p class="msg" id="vInfo"></p>
 <label class="msg" for="vCode">Verification code</label><input type="text" id="vCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
@@ -26,7 +25,7 @@
 <label class="msg" for="lgEmail">Email</label><input type="email" id="lgEmail" autocomplete="email" inputmode="email">
 <label class="msg" for="lgPass">Password</label><input type="password" id="lgPass" autocomplete="current-password">
 <button class="btn" id="lgGo">Log in</button><button class="btn out" id="toReset" style="margin-top:10px">Forgot password</button>
-<button class="btn out" id="lgId" style="margin-top:10px">Log in with student ID</button><p class="msg" style="margin-top:8px">Already linked your student ID in Profile? Tap the button, scan it, and we’ll email a one-time code to the email on your account.</p><p class="msg" id="lgMsg" role="status"></p></div><button class="btn out" data-back style="margin-top:12px">Back</button></section>
+<button class="btn out" id="lgId" style="margin-top:10px">Log in with student ID</button><p class="msg">Linked your ID in Profile? Scan it and we’ll email you a one-time code.</p><p class="msg" id="lgMsg" role="status"></p></div><button class="btn out" data-back style="margin-top:12px">Back</button></section>
 <section class="screen" id="reset"><h2>Reset password</h2><div class="card">
 <label class="msg" for="rsEmail">Email</label><input type="email" id="rsEmail" autocomplete="email" inputmode="email"><button class="btn out" id="rsSend">Email me a code</button>
 <label class="msg" for="rsCode" style="display:block;margin-top:12px">Code from the email</label><input type="text" id="rsCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
@@ -36,16 +35,16 @@
 <section class="screen" id="app">
  <div class="top"><div class="av" id="hAv"></div><div><b id="hName"></b><small id="hLv"></small></div><div class="pts" aria-label="Points"><span class="coin">★</span><span id="hPts">0</span></div></div>
 
- <div class="view on" id="v-home"><div class="bento" style="margin-top:14px">
-  <div class="hc span2"><div style="flex:1;position:relative"><small id="hGreet"></small><h3 id="hHello"></h3><div class="big"><span id="bigPts">0</span> <small style="font-size:14px;font-weight:600">BinBuddy points</small></div>
-   <div class="bar"><i id="xp"></i></div><small id="xpTxt"></small></div><div id="hMascot" style="position:relative"></div></div>
-  <div class="qa span2"><button class="scanbig" data-go="scan"><span id="qaScan"></span>Scan Trash</button><button data-go="map"><span id="qaBin"></span>Find a Bin</button><button id="qaHist"><span id="qaHi"></span>History</button></div>
-  <div class="stats span2" id="stats"></div>
-  <button class="stat span2 binstat" data-go="map" id="homeBins"><div class="ic" style="background:#3b82f6"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3"/></svg></div><b id="homeBinsN">–</b><span id="homeBinsSub">Trash cans on campus</span></button></div>
-  <h2>Materials</h2><div class="mats" id="mats"></div>
-  <div class="bento"><div><h2>Achievements</h2><div class="rowh" id="badges"></div></div><div><h2>Challenges</h2><div class="card" id="chHome"></div></div></div></div>
+ <div class="view on" id="v-home">
+<div class="hc"><div style="flex:1;position:relative"><small id="hGreet"></small><h3 id="hHello"></h3><div class="big"><span id="bigPts">0</span> <small>points</small></div>
+<div class="bar"><i id="xp"></i></div><small id="xpTxt"></small></div><div id="hMascot" style="position:relative"></div></div>
+<div class="tiles">
+<button class="tile t-scan" data-go="scan"><span class="ti" id="tScan"></span><b>Scan trash</b><small>Snap an item, earn points</small></button>
+<button class="tile t-bin" data-go="map"><span class="ti" id="tBin"></span><b>Find a bin</b><small><b id="homeBinsN">–</b> <span id="homeBinsSub">trash cans on campus</span></small></button>
+<button class="tile t-rank" data-go="play"><span class="ti" id="tLb"></span><b>Leaderboard</b><small>See who’s on top</small></button></div>
+<h2>What goes where</h2><div class="rowh" id="mats"></div></div>
 
- <div class="view" id="v-scan"><h2>Scan your trash</h2><div class="bento"><div>
+<div class="view" id="v-scan"><h2>Scan your trash</h2><div class="bento"><div>
   <div class="cam" id="cam2"><video id="pcam" playsinline muted></video><img id="prev" alt="Your photo"><div class="frame"></div><div class="line"></div>
    <div class="tipbox"><div id="sMascot" style="display:grid;place-items:center"></div><p style="margin-top:8px;font-weight:600">Put one item in the frame</p><p class="msg" style="color:#cfe">Take a live photo of your real item. Use good light and get close.</p></div>
    <div class="spin"><div><div class="ring"></div><p style="margin-top:10px">Analyzing…</p></div></div></div>
@@ -56,44 +55,43 @@
    <div class="chips"><div class="chip"><span>Points</span><b id="rPts"></b></div><div class="chip"><span>Material</span><b id="rMat"></b></div><div class="chip"><span>Goes in</span><b id="rBin"></b></div></div>
    <div class="fact"><div id="rFi"></div><span id="rFact"></span></div><button class="btn sun" id="addBin">Add to bin</button></div></div></div></div>
 
- <div class="view" id="v-map"><h2>Bin map</h2>
-  <div class="seg" id="binSeg"><button class="on" data-f="All">All</button><button data-f="Recycling">Recycling</button><button data-f="Compost">Compost</button><button data-f="Trash">Trash</button></div>
-  <div class="seg" id="areaSeg" aria-label="Inside or outside"><button class="on" data-a="All">All</button><button data-a="Outside">Outside</button><button data-a="Inside">Inside</button></div><p class="msg" id="areaNote" style="margin:-4px 2px 10px"></p>
-  <div class="countbar" id="mapCount" role="status">Counting trash cans…</div>
-  <div class="bento"><div>
-   <div class="srch"><input type="text" enterkeyhint="search" id="srQ" placeholder="Search a building, street or place" aria-label="Search the map" maxlength="80" autocomplete="off"><button class="btn sm" id="srGo">Search</button><button class="btn out sm" id="srClear" hidden aria-label="Clear search">✕</button></div><div class="srres" id="srRes" hidden></div>
-   <div class="mapwrap" id="mapWrap"><div id="mapBase" aria-hidden="true"></div><canvas id="mapCv" aria-label="Map of bins. The list below has the same bins."></canvas>
-    <button class="compass" id="compass" aria-label="Point the map north"><svg viewBox="0 0 24 24" id="cpNeedle"><path d="M12 3l4 9h-8z" fill="#e5484d"/><path d="M12 21l-4-9h8z" fill="currentColor" opacity=".35"/></svg></button>
-    <div class="mapbtns"><button class="mbtn" id="mapAuto" aria-pressed="true" aria-label="Auto orientation: map follows the way you face" title="Auto orientation"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button><button class="mbtn" id="mapLoc" aria-label="Find my location"><svg class="i" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button class="mbtn" id="mapStyleBtn" aria-label="Change map style"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg></button><button class="mbtn" id="zIn" aria-label="Zoom in">+</button><button class="mbtn" id="zOut" aria-label="Zoom out">−</button></div>
-    <div class="stylemenu" id="styleMenu" hidden></div>
-    <div class="mapscale" id="mapScale"><span id="scTxt"></span><i id="scBar"></i></div>
-    <div class="cross" id="crossPin" hidden><svg viewBox="0 0 40 52"><ellipse cx="20" cy="49" rx="8" ry="2.5" fill="#0004"/><path d="M20 48C14 40 4 33 4 20a16 16 0 0132 0c0 13-10 20-16 28z" fill="#ffc533" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6" fill="#3a2a00"/></svg></div>
-    <div class="maphint" id="mapHint"><div><p style="font-weight:600;margin-top:8px">Find where you are to get started</p><p class="msg">We only use your location to center the map and place bins.</p><button class="btn sm" id="hintLoc" style="margin-top:10px">Use my location</button></div></div>
-    <div class="mapstat" id="mapStat" hidden role="status"></div><div class="attr"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
-    <div class="mapinfo" id="mapInfo" hidden></div>
-    <div class="placebar" id="placeBar" hidden><p id="placeTxt">Drag the map so the pin sits on the bin.</p><div class="stack two"><button class="btn sun sm" id="placeOk" style="width:100%">Place pin here</button><button class="btn out sm" id="placeNo" style="width:100%">Cancel</button></div></div></div>
-   <button class="btn sun" id="nearBtn" style="margin-top:12px">Walk to the nearest bin</button>
-   <div class="adminbar" id="adminBar" hidden><span>Admin mode is on</span><button class="btn out sm" id="adminBarBtn">Admin panel</button></div>
-   <p class="msg" id="addNote" hidden style="margin-top:12px">Only people the admin has approved can add bins. Ask the admin if you’d like access.</p>
-   <div class="stack two" id="addBtns" style="margin-top:12px" hidden><button class="btn" id="binHere">Add bin where I’m standing</button><button class="btn out" id="binDrop">Drop a pin on the map</button></div>
-   <p class="msg" id="mapMsg" role="status"></p></div>
-  <div class="card" id="binList"></div></div></div>
+ <div class="view" id="v-map"><h2>Bin map</h2><p class="msg" id="mapCount" role="status" style="margin:-6px 2px 10px">Counting trash cans…</p>
+<div class="seg" id="binSeg"><button class="on" data-f="All">All</button><button data-f="Recycling">Recycling</button><button data-f="Compost">Compost</button><button data-f="Trash">Trash</button></div>
+<div class="bento"><div>
+<div class="srch"><input type="text" enterkeyhint="search" id="srQ" placeholder="Search buildings or places" aria-label="Search the map" maxlength="80" autocomplete="off"><button class="btn sm" id="srGo">Search</button><button class="btn out sm" id="srClear" hidden aria-label="Clear search">✕</button></div><div class="srres" id="srRes" hidden></div>
+<div class="mapwrap" id="mapWrap"><div id="mapBase" aria-hidden="true"></div><canvas id="mapCv" aria-label="Map of bins. The list below has the same bins."></canvas>
+<div class="fab" id="addBtns" hidden><button class="btn" id="binHere">+ Add a bin</button></div>
+<div class="mapbtns"><button class="mbtn" id="mapAuto" aria-pressed="true" aria-label="Auto orientation: map follows the way you face" title="Auto orientation"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button><button class="mbtn" id="mapLoc" aria-label="Find my location"><svg class="i" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
+<div class="cross" id="crossPin" hidden><svg viewBox="0 0 40 52"><ellipse cx="20" cy="49" rx="8" ry="2.5" fill="#0004"/><path d="M20 48C14 40 4 33 4 20a16 16 0 0132 0c0 13-10 20-16 28z" fill="#ffc533" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6" fill="#3a2a00"/></svg></div>
+<div class="maphint" id="mapHint"><div><p style="font-weight:600;margin-top:8px">Find where you are to get started</p><p class="msg">We only use your location to center the map.</p><button class="btn sm" id="hintLoc" style="margin-top:10px">Use my location</button></div></div>
+<div class="mapstat" id="mapStat" hidden role="status"></div><div class="attr"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+<div class="mapinfo" id="mapInfo" hidden></div>
+<div class="placebar" id="placeBar" hidden><p id="placeTxt">Drag the map so the pin sits on the bin.</p><div class="stack two"><button class="btn sun sm" id="placeOk" style="width:100%">Place pin here</button><button class="btn out sm" id="placeNo" style="width:100%">Cancel</button></div></div></div>
+<button class="btn sun" id="nearBtn" style="margin-top:12px">Walk to the nearest bin</button>
+<p class="msg" id="mapMsg" role="status"></p></div>
+<div class="card" id="binList"></div></div></div>
 
- <div class="view" id="v-play"><h2>Play</h2><div class="seg" id="playSeg"><button class="on" data-p="lb">Leaderboard</button><button data-p="ch">Challenges</button><button data-p="rw">Rewards</button></div><div id="playBody"></div></div>
+<div class="view" id="v-play"><h2>Play</h2><div class="seg" id="playSeg"><button class="on" data-p="lb">Leaderboard</button><button data-p="ch">Challenges</button></div><div id="playBody"></div></div>
 
- <div class="view" id="v-me"><h2>Your profile</h2><div class="bento"><div class="card" style="text-align:center"><div class="av" id="pAv" style="width:92px;height:92px;margin:auto;font-size:36px"></div>
-  <button class="btn out sm" id="avBtn" style="margin-top:12px">Change photo</button><input type="file" id="avFile" accept="image/*" hidden>
-  <input type="text" id="pName" maxlength="20" aria-label="Username"><button class="btn" id="saveName">Save username</button>
-  <div class="grid3" style="margin-top:16px"><div><b id="mItems">0</b><span>Items</span></div><div><b id="mStreak">0</b><span>Streak</span></div><div><b id="mPts">0</b><span>Points</span></div></div></div>
-  <div><div class="card"><div class="row"><span>Email</span><b id="mEmail" style="font-size:13px;word-break:break-all"></b></div><div class="row"><span>Student ID</span><b id="mId"></b></div><div class="stack" style="margin-top:10px"><button class="btn out" id="relink">Link / change ID</button><button class="btn out" id="unlink">Unlink ID</button><button class="btn out" id="chPw">Change password</button><button class="btn out" id="howInstall">Add to home screen</button><button class="btn sun" id="adminOpen" hidden>Admin panel</button></div>
-   <div class="row" style="margin-top:6px"><span>Dark mode</span><button class="sw" id="swTheme" role="switch" aria-label="Dark mode"></button></div>
-   <div class="row"><span>Sound effects</span><button class="sw on" id="swSound" role="switch" aria-label="Sound effects"></button></div></div>
-   <h2>Achievements</h2><div class="rowh" id="badges2"></div><button class="btn out" id="logout" style="margin-top:16px">Log out</button></div></div></div>
+ <div class="view" id="v-me"><h2>Profile</h2><div class="bento"><div>
+<div class="card" style="text-align:center"><div class="av" id="pAv" style="width:92px;height:92px;margin:auto;font-size:36px"></div>
+<button class="btn out sm" id="avBtn" style="margin-top:12px">Change photo</button><input type="file" id="avFile" accept="image/*" hidden>
+<div class="inl" style="margin-top:12px"><input type="text" id="pName" maxlength="20" aria-label="Username"><button class="btn sm" id="saveName">Save</button></div>
+<div class="grid3" style="margin-top:14px"><div><b id="mItems">0</b><span>Items</span></div><div><b id="mStreak">0</b><span>Streak</span></div><div><b id="mPts">0</b><span>Points</span></div></div></div>
+<button class="btn out" id="qaHist" style="margin-top:12px"><span id="qaHi" class="bi2"></span>History</button>
+<h2>Achievements</h2><div class="rowh" id="badges2"></div></div>
+<div><details class="card set"><summary>Settings</summary>
+<div class="row"><span>Email</span><b id="mEmail" style="font-size:13px;word-break:break-all"></b></div>
+<div class="row"><span>Student ID<br><small class="msg" id="mId"></small></span><button class="btn out sm" id="relink">Link ID</button></div>
+<div class="row"><span>Dark mode</span><button class="sw" id="swTheme" role="switch" aria-label="Dark mode"></button></div>
+<div class="row"><span>Sound effects</span><button class="sw on" id="swSound" role="switch" aria-label="Sound effects"></button></div>
+<div class="stack" style="margin-top:12px"><button class="btn out" id="chPw">Change password</button><button class="btn out" id="howInstall">Add to home screen</button></div></details>
+<div class="stack" style="margin-top:12px"><button class="btn sun" id="adminOpen" hidden>Admin panel</button><button class="btn out" id="logout">Log out</button></div></div></div></div>
 
- <nav aria-label="Main"><div class="side"><div id="sMas"></div><b>BinBuddy</b></div><div class="pill" id="pill"></div>
-  <button data-v="home" aria-label="Home"><span id="n1"></span><span class="nb">Home</span></button><button data-v="scan" aria-label="Scan"><span id="n2"></span><span class="nb">Scan</span></button>
-  <button data-v="map" aria-label="Bins"><span id="n3"></span><span class="nb">Bins</span></button><button data-v="play" aria-label="Play"><span id="n4"></span><span class="nb">Play</span></button>
-  <button data-v="me" aria-label="Profile"><span id="n5"></span><span class="nb">Profile</span></button></nav>
+<nav aria-label="Main"><div class="side"><div id="sMas"></div><b>BinBuddy</b></div><div class="pill" id="pill"></div>
+<button data-v="home" aria-label="Home"><span id="n1"></span><span class="nb">Home</span></button><button data-v="map" aria-label="Bins"><span id="n2"></span><span class="nb">Bins</span></button>
+<button data-v="scan" aria-label="Scan"><span id="n3"></span><span class="nb">Scan</span></button><button data-v="play" aria-label="Play"><span id="n4"></span><span class="nb">Play</span></button>
+<button data-v="me" aria-label="Profile"><span id="n5"></span><span class="nb">Profile</span></button></nav>
 </section></main>
 
 <div class="modal" id="mScan" role="dialog" aria-modal="true"><div class="sheet"><h3>Scan your student ID</h3><video id="cam" playsinline muted></video>
