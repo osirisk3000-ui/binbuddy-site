@@ -143,7 +143,7 @@ async function loadMe(){
   hist:(d.recent||[]).map(r=>({i:r.item,m:r.material,p:r.points,t:Date.parse(r.t)})),dly:{d:todayStr(),scans:d.today_scans,cans:d.today_cans},wkl:{w:wk(),plastic:d.week_plastic}}}
 async function enter(){
  try{await loadMe()}catch(e){screen('welcome');$('welMsg').textContent="Couldn't load your account. "+authErr(e);return}
- roll();S.hist=S.hist||[];lbCache={};screen('app');applyTheme();render();curV='home';show('home',true);if(window.BBMap)BBMap.load();if(window.BBNFC)BBNFC.afterLogin()}
+ roll();S.hist=S.hist||[];lbCache={};screen('app');applyTheme();render();curV='home';show('home',true);if(window.BBMap)BBMap.load();if(window.BBNFC)BBNFC.afterLogin();maybeAskName()}
 /* ---------- render ---------- */
 const setAv=(e,s)=>{e.style.backgroundImage=s.avatar?`url("${s.avatar}")`:'';e.textContent=s.avatar?'':s.name[0].toUpperCase()};
 const bdg=s=>BADGES.map(b=>{const[a,g]=b.p(s),got=a>=g;return`<div class="badge ${got?'got':''}"><div class="bi">${ic(b.i)}</div><b>${b.n}</b><div class="msg">${got?'Unlocked':Math.min(a,g)+' / '+g}</div></div>`}).join('');
@@ -273,10 +273,36 @@ function openInstall(p){p=p||platform();$('iMas').innerHTML=mascot(72);
  document.querySelectorAll('#instSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.p===p);b.onclick=()=>openInstall(b.dataset.p)});
  $('instBody').innerHTML=INST[p].map(s=>`<li><span>${s}</span></li>`).join('');$('instNow').hidden=!(deferredInstall&&p===platform());$('mInstall').classList.add('on')}
 $('howInstall').onclick=()=>openInstall();
+/* ---------- sign in with Google / Apple (Supabase OAuth) ---------- */
+const PROV=(window.BB_CONFIG&&BB_CONFIG.providers)||{};
+$('goGoogle').hidden=!PROV.google;$('goApple').hidden=!PROV.apple;$('orRow').hidden=!(PROV.google||PROV.apple);if(!(PROV.google||PROV.apple))$('toSign').textContent='Sign up';
+function oauthMsg(m){m=String(m||'');
+ if(/access_denied|cancel/i.test(m))return"Sign-in was cancelled.";
+ if(/database error|campus|not allowed|saving new user/i.test(m))return"That account can’t be used here. Sign in with your campus account, or use your campus email.";
+ return"Couldn’t sign in. Try again, or use your email.";}
+async function oauth(provider){if(!sb){$('welMsg').textContent="Can't reach the server right now. Check your connection and reload.";return}
+ $('welMsg').textContent="Opening "+(provider==='apple'?'Apple':'Google')+"…";
+ try{const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname,queryParams:provider==='google'?{prompt:'select_account'}:{}}});if(error)throw error}
+ catch(e){$('welMsg').textContent=/provider.*(not|disabled)|unsupported/i.test((e&&e.message)||'')?"That sign-in isn’t switched on yet. Use your email for now.":authErr(e);SFX.bad()}}
+$('goGoogle').onclick=()=>oauth('google');$('goApple').onclick=()=>oauth('apple');
+/* first sign-in with Google/Apple gives an automatic name (user_ab12cd34): let the person pick one */
+async function maybeAskName(){if(!S||!/^user_[0-9a-f]{8}$/.test(S.name)||store.get('bb3:nameAsked:'+S.uid))return;
+ let guess='';try{const {data:{session}}=await sb.auth.getSession(),md=(session&&session.user.user_metadata)||{};guess=String(md.full_name||md.name||'').split(' ')[0].replace(/[^A-Za-z0-9_ ]/g,'').slice(0,20)}catch(e){}
+ $('nmIn').value=guess.length>=3?guess:'';$('nmMsg').textContent='';setTimeout(()=>{if(!document.querySelector('.modal.on'))$('mName').classList.add('on')},500)}
+$('nmLater').onclick=()=>{if(S)store.set('bb3:nameAsked:'+S.uid,1);closeAll()};
+$('nmSave').onclick=async()=>{const n=$('nmIn').value.trim();if(!/^[A-Za-z0-9_ ]{3,20}$/.test(n)){$('nmMsg').textContent="Use 3–20 letters or numbers.";SFX.bad();return}
+ const {error}=await sb.from('profiles').update({username:n}).eq('id',S.uid);
+ if(error){$('nmMsg').textContent=/23505|duplicate|unique/i.test((error.code||'')+(error.message||''))?"That username is taken. Try another.":"Couldn’t save that. Try again.";SFX.bad();return}
+ S.name=n;lbCache={};store.set('bb3:nameAsked:'+S.uid,1);closeAll();render();SFX.ok();toast("Username saved")};
 /* ---------- start ---------- */
 applyTheme();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-try{if(window.supabase&&window.BB_CONFIG)sb=window.supabase.createClient(BB_CONFIG.url,BB_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}catch(e){sb=null}
+try{if(window.supabase&&window.BB_CONFIG)sb=window.supabase.createClient(BB_CONFIG.url,BB_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}})}catch(e){sb=null}
 if(sb){sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&S)location.reload()});
- sb.auth.getSession().then(({data})=>{if(data.session)enter();else screen('welcome')}).catch(()=>screen('welcome'))}
+ (async()=>{let note='';
+  try{const q=new URLSearchParams(location.search),hp=new URLSearchParams(location.hash.replace(/^#/,'')),code=q.get('code'),er=q.get('error_description')||q.get('error')||hp.get('error_description')||hp.get('error');
+   if(code||q.get('error')||hp.get('error'))history.replaceState({},'',location.pathname);   // back from Google/Apple: take the code or error out of the address bar
+   if(code){const r=await sb.auth.exchangeCodeForSession(code);if(r.error)throw r.error}else if(er)note=oauthMsg(er)}
+  catch(e){note=oauthMsg(e&&e.message)}
+  const {data}=await sb.auth.getSession();if(data.session)enter();else{screen('welcome');if(note)$('welMsg').textContent=note}})().catch(()=>screen('welcome'))}
 else{screen('welcome');$('welMsg').textContent="Can't reach the server right now. Check your connection and reload."}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

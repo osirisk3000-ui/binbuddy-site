@@ -1,4 +1,4 @@
-# BinBuddy (v17)
+# BinBuddy (v18)
 
 Snap your trash, find the right bin, earn points. Static site (GitHub Pages) + Supabase.
 
@@ -31,3 +31,6 @@ Smoke-tested in headless Chromium against a mock of Supabase (no page errors on 
 - `js/motion.js`: the "catch" reward after Add to bin (item drops into the mascot, lid flips, points count up, coins burst; confetti on level-up; tap to skip), count-up numbers for points. All skipped when the phone asks for reduced motion.
 - Home: Scan is one big tile with a slow scan-line sweep; Find a bin and Leaderboard are quiet cards side by side. Rounded display font (Fredoka) for headings, numbers and buttons; Poppins stays for body text.
 - Mascot lid flips every few seconds; scan result card and leaderboard rows enter with a short spring. Service worker cache is `binbuddy-v17`.
+
+## v18: Google sign-in
+OAuth buttons (hidden until enabled in `js/config.js`), PKCE return handling, username prompt for new Google users. Setup: SETUP.md "v18". Service worker cache is `binbuddy-v18`.

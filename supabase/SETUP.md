@@ -80,3 +80,16 @@ Only the **Project URL** and the **anon (public) key** (Project Settings > API).
 2. As admin: open a bin > **NFC stickers**. Each sticker has a **QR** button (same code as the sticker), and **Make a QR code (no sticker)** creates a new one. Tap **Print** (or screenshot it) and stick it on the bin.
 3. Players: **Add to bin** > **Scan the bin's QR code**. It opens the camera inside the app and records the check-in with no link or new page. iPhones show the QR button as the main option. Android phones with Chrome can still tap the NFC sticker instead.
 4. Security note: a printed QR code can be photographed and scanned from anywhere, which is weaker than an NFC tap. The server limits (1 minute window, single use, bin-type match, daily cap) still apply.
+
+## v18: sign in with Google (and optionally Apple)
+Email sign-up keeps working exactly as before. The buttons stay hidden until you switch them on in `js/config.js` (`providers:{google:true}`), after doing the steps below.
+**Google (free):**
+1. Google Cloud Console (console.cloud.google.com): create a project > APIs & Services > **OAuth consent screen** (External, app name BinBuddy, your support email) > then **Credentials > Create credentials > OAuth client ID > Web application**.
+2. Under "Authorized redirect URIs" add exactly: `https://mnkjlwardfumltwrmyyu.supabase.co/auth/v1/callback` (your Supabase project's callback). Copy the **Client ID** and **Client secret**.
+3. Supabase dashboard > Authentication > Providers > **Google**: switch on, paste the Client ID and secret, save.
+4. Supabase > Authentication > **URL Configuration**: set **Site URL** to your GitHub Pages address (e.g. `https://YOURNAME.github.io/REPO/`) and add `https://YOURNAME.github.io/REPO/**` to **Redirect URLs**.
+5. In `js/config.js` set `providers:{google:true,apple:false}` and upload.
+**Campus email rule:** the database still only accepts addresses on your `allowed_email_domain` (admin address excepted). A Google account with another address is turned away with "That account can't be used here". If your campus uses Google accounts, students just pick that one. To allow any Google account, run `update public.app_settings set value='' where key='allowed_email_domain';`.
+**Same email = same account:** if someone already signed up by email and later uses Google with the same address, Supabase links them to one account.
+**Apple (not recommended yet):** needs the paid Apple Developer Program ($99/year), a Services ID, a Sign in with Apple key, and a client secret you must regenerate every 6 months. Apple also usually hides the real email behind a relay address, which the campus-email rule rejects. Only worth it if you remove the campus rule.
+New Google users get an automatic name and are asked to pick a username on first sign-in.
