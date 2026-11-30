@@ -93,11 +93,3 @@ Email sign-up keeps working exactly as before. The buttons stay hidden until you
 **Same email = same account:** if someone already signed up by email and later uses Google with the same address, Supabase links them to one account.
 **Apple (not recommended yet):** needs the paid Apple Developer Program ($99/year), a Services ID, a Sign in with Apple key, and a client secret you must regenerate every 6 months. Apple also usually hides the real email behind a relay address, which the campus-email rule rejects. Only worth it if you remove the campus rule.
 New Google users get an automatic name and are asked to pick a username on first sign-in.
-
-
-## v19 update: simplify to QR + GPS
-Run `schema_patch_8.sql` after patches 1–7. This changes the check-in RPC so a valid QR token must be accompanied by a recent device location within 120 m of the bin, with reported GPS accuracy of 75 m or better. In Admin panel, enable **Require QR + location check** only after printing and attaching QR codes.
-
-The browser's location is not tamper-proof. This is a deterrent against casual remote scans, not a guarantee against deliberate GPS spoofing or copied QR images. Existing QR tokens are retained. NFC writing/tapping is no longer used by the v19 website.
-
-Student ID login and barcode scanning have been removed from the website UI. The old database fields are retained to avoid destructive migration of existing data.

@@ -60,6 +60,11 @@ function show(v,first){document.documentElement.style.setProperty('--dir',order.
   document.querySelectorAll('#app .view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===v;b.setAttribute('aria-current',on);if(on)movePill(b,first)});if(!first)SFX.nav();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+/* ---------- ID scanner modal ---------- */
+function openScanner(cb){onId=cb;$('sid').value='';$('loginMsg').textContent='';$('mScan').classList.add('on')}
+/* scanners sometimes add spaces, * or other characters: keep only letters, numbers and dashes (the database and the id-login function do the same) */
+const normId=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');
+$('useId').onclick=()=>{const v=normId($('sid').value);if(!/^[A-Z0-9-]{4,20}$/.test(v)){$('loginMsg').textContent="Enter 4–20 letters or numbers.";SFX.bad();return}const cb=onId;closeAll();if(cb)cb(v)};
 /* ---------- accounts (Supabase) ---------- */
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 const todayStr=()=>new Date().toDateString();
@@ -74,10 +79,8 @@ function scanErr(e){const m=(e&&e.message)||'';
  if(m==='rate_limited')return"Slow down a little. Try again in a few seconds.";
  if(m==='daily_cap_reached')return"You've hit today's scan limit. Come back tomorrow!";
  if(m==='not_authenticated')return"You were signed out. Please log in again.";
- if(m==='nfc_required')return"Scan the bin QR code and allow location access, then press Add to bin again.";
- if(m==='too_far')return"You appear to be too far from that bin. Scan its QR code while standing nearby.";
- if(m==='poor_accuracy')return"Location accuracy is too low. Try again outdoors with location enabled.";
- if(/^wrong_bin/.test(m))return"That QR code is on a "+(m.split(':')[1]||'different')+" bin. Find the right bin for this item.";
+ if(m==='nfc_required')return"Tap the NFC sticker on the bin to confirm, then press Add to bin again.";
+ if(/^wrong_bin/.test(m))return"That sticker is on a "+(m.split(':')[1]||'different')+" bin. Find the right bin for this item.";
  return"Couldn't save that. Check your connection and try again.";}
 const guard=(btn,msg,fn)=>async()=>{if(btn.disabled)return;btn.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=authErr(e);SFX.bad()}finally{btn.disabled=false}};
 let pend={email:'',pass:'',mode:'signup'},resendAt=0;
@@ -97,9 +100,19 @@ $('suGo').onclick=guard($('suGo'),$('suMsg'),async()=>{if(!needSb($('suMsg')))re
  if(data.user&&data.user.identities&&data.user.identities.length===0){$('suMsg').textContent="That email already has an account. Try logging in.";SFX.bad();return}
  if(data.session){await afterAuth();return}
  toVerify(email,pass,'signup')});
+/* log in with a linked student ID: the server emails a one-time code to the account that owns the ID (Edge Function id-login) */
+async function idRequest(id){const r=await sb.functions.invoke('id-login',{body:{action:'request',student_id:id}});if(r.error)throw new Error("ID login isn’t available right now. Use your email and password.")}
+async function idVerify(code){const r=await sb.functions.invoke('id-login',{body:{action:'verify',student_id:pend.sid,code}});
+ if(r.error||!r.data||!r.data.access_token)throw new Error("That code is wrong or expired. Request a new one.");
+ const s=await sb.auth.setSession({access_token:r.data.access_token,refresh_token:r.data.refresh_token});if(s.error)throw s.error;await afterAuth()}
+$('lgId').onclick=()=>{if(!needSb($('lgMsg')))return;openScanner(async v=>{$('lgMsg').textContent="Sending a code…";
+ try{await idRequest(v)}catch(e){$('lgMsg').textContent=e.message;SFX.bad();return}
+ toVerify('', '', 'id',"We sent a code to the email on the account that has this ID linked. Enter it below. (For privacy we say the same thing whether or not an account matched.) No email after a minute? Your ID may not be linked yet: log in with your email and password, then link it in Profile.");pend.sid=v;$('lgMsg').textContent=''})};
 $('vGo').onclick=guard($('vGo'),$('vMsg'),async()=>{const t=$('vCode').value.trim();if(!/^\d{6,10}$/.test(t)){$('vMsg').textContent="Enter the code from your email.";SFX.bad();return}
+ if(pend.mode==='id'){await idVerify(t);return}
  const {error}=await sb.auth.verifyOtp({email:pend.email,token:t,type:'signup'});if(error)throw error;await afterAuth()});
 $('vResend').onclick=guard($('vResend'),$('vMsg'),async()=>{if(Date.now()<resendAt){$('vMsg').textContent="Wait a few seconds before requesting another code.";return}
+ if(pend.mode==='id'){await idRequest(pend.sid);resendAt=Date.now()+30000;$('vMsg').textContent="If that ID is linked, a new code is on its way.";return}
  const {error}=await sb.auth.resend({type:'signup',email:pend.email});if(error)throw error;resendAt=Date.now()+30000;$('vMsg').textContent="New code sent.";SFX.ok()});
 $('lgGo').onclick=guard($('lgGo'),$('lgMsg'),async()=>{if(!needSb($('lgMsg')))return;
  const email=$('lgEmail').value.trim().toLowerCase(),pass=$('lgPass').value;
@@ -119,18 +132,18 @@ $('logout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.rel
 async function afterAuth(){SFX.ok();await enter()}
 async function loadMe(){
  const {data:{session}}=await sb.auth.getSession();if(!session)throw new Error('no session');const uid=session.user.id;
- const [p,sm,pm]=await Promise.all([sb.from('profiles').select('username,avatar_url,points,items,streak,last_scan').eq('id',uid).single(),sb.rpc('my_summary'),sb.rpc('my_perms')]);
+ const [p,pi,sm,pm]=await Promise.all([sb.from('profiles').select('username,avatar_url,points,items,streak,last_scan').eq('id',uid).single(),sb.from('private_info').select('student_id').eq('id',uid).single(),sb.rpc('my_summary'),sb.rpc('my_perms')]);
  if(p.error)throw p.error;
  const d=(!sm.error&&sm.data)||{mats:{},today_scans:0,today_cans:0,week_plastic:0,recent:[]};
  if(sm.error)console.warn('my_summary missing: run schema_patch_1.sql',sm.error.message);
  if(pm.error)console.warn('my_perms missing: run schema_patch_4.sql',pm.error.message);
  const perms=(!pm.error&&pm.data)||{admin:false,can_add:false};
  S={uid,perms,email:session.user.email,name:p.data.username,avatar:p.data.avatar_url,pts:p.data.points,items:p.data.items,streak:p.data.streak,
-  last:p.data.last_scan?new Date(p.data.last_scan+'T00:00:00').toDateString():null,mats:d.mats||{},
+  last:p.data.last_scan?new Date(p.data.last_scan+'T00:00:00').toDateString():null,id:(pi.data&&pi.data.student_id)||null,mats:d.mats||{},
   hist:(d.recent||[]).map(r=>({i:r.item,m:r.material,p:r.points,t:Date.parse(r.t)})),dly:{d:todayStr(),scans:d.today_scans,cans:d.today_cans},wkl:{w:wk(),plastic:d.week_plastic}}}
 async function enter(){
  try{await loadMe()}catch(e){screen('welcome');$('welMsg').textContent="Couldn't load your account. "+authErr(e);return}
- roll();S.hist=S.hist||[];lbCache={};screen('app');applyTheme();render();curV='home';show('home',true);if(window.BBMap)BBMap.load();maybeAskName()}
+ roll();S.hist=S.hist||[];lbCache={};screen('app');applyTheme();render();curV='home';show('home',true);if(window.BBMap)BBMap.load();if(window.BBNFC)BBNFC.afterLogin();maybeAskName()}
 /* ---------- render ---------- */
 const setAv=(e,s)=>{e.style.backgroundImage=s.avatar?`url("${s.avatar}")`:'';e.textContent=s.avatar?'':s.name[0].toUpperCase()};
 const bdg=s=>BADGES.map(b=>{const[a,g]=b.p(s),got=a>=g;return`<div class="badge ${got?'got':''}"><div class="bi">${ic(b.i)}</div><b>${b.n}</b><div class="msg">${got?'Unlocked':Math.min(a,g)+' / '+g}</div></div>`}).join('');
@@ -143,7 +156,7 @@ function render(){roll();const lv=Math.floor(S.pts/100)+1,h=new Date().getHours(
  document.querySelectorAll('.mat').forEach(b=>b.onclick=()=>{const m=MATS[b.dataset.m];$('iArt').innerHTML=ART[b.dataset.m];$('iT').textContent=b.dataset.m;$('iBin').textContent="Goes in: "+m.bin+" bin";$('iD').textContent=m.d;$('iEx').textContent="Examples: "+m.ex;$('mInfo').classList.add('on')});
  $('badges2').innerHTML=bdg(S);
  renderBins();renderPlay();$('adminOpen').hidden=!(S.perms&&S.perms.admin);
- $('pName').value=S.name;$('mItems').textContent=S.items;$('mStreak').textContent=S.streak;$('mPts').textContent=S.pts;$('mEmail').textContent=S.email||'';
+ $('pName').value=S.name;$('mItems').textContent=S.items;$('mStreak').textContent=S.streak;$('mPts').textContent=S.pts;$('mEmail').textContent=S.email||'';$('mId').textContent=S.id?"Linked ("+S.id+")":"Not linked";$('relink').textContent=S.id?'Change':'Link ID';
  const dk=document.documentElement.dataset.theme==='dark',snd=!store.get('bb3:mute');$('swTheme').classList.toggle('on',dk);$('swTheme').setAttribute('aria-checked',dk);$('swSound').classList.toggle('on',snd);$('swSound').setAttribute('aria-checked',snd)}
 function renderBins(){window.BBMap&&BBMap.refreshList()}
 const MEDAL={1:["#f5b301","#ffd966","#7a5600"],2:["#aab4c3","#dfe5ee","#4d5666"],3:["#cd7f32","#e8b07a","#6b3a0f"]};
@@ -157,7 +170,7 @@ function renderPlay(){let h='';
   if(!c){h=seg+`<div class="card"><p class="msg">Loading…</p></div>`;loadLb()}
   else if(c.err)h=seg+`<div class="card"><p class="msg">Couldn't load the leaderboard. Check your connection.</p></div>`;
   else{const rows=c.rows||[],st=c.stats;
-   h=seg+(st?`<div class="impact card"><div class="impact-total"><b>${Number(st.items_all_time||0).toLocaleString()}</b><span>items logged across campus</span></div><div class="impact-split"><div><b>${Number((st.by_bin_type_all_time||{}).Recycling||0).toLocaleString()}</b><small>Recycling</small></div><div><b>${Number((st.by_bin_type_all_time||{}).Compost||0).toLocaleString()}</b><small>Compost</small></div><div><b>${Number((st.by_bin_type_all_time||{}).Trash||0).toLocaleString()}</b><small>Trash</small></div></div><p class="msg">This week: ${st.items_week} items logged by ${st.students_active_week} students. Counts are based on app scans, not independently verified disposals.</p></div>`:'')+
+   h=seg+(st?`<p class="msg">This week on campus: <b>${st.items_week}</b> items scanned by <b>${st.students_active_week}</b> students. These count scans, not verified disposals.</p>`:'')+
    `<div class="card">${rows.length?rows.map(lbRow).join(''):`<div style="text-align:center">${mascot(80)}<p class="msg">No scans in this period yet. Be the first!</p></div>`}</div>`}}
  $('playBody').innerHTML=h;const sg=$('lbSeg');if(sg)sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{lbP=b.textContent;renderPlay()})}
 function setPlay(t){playTab=t;if(t==='lb')lbCache={};document.querySelectorAll('#playSeg button').forEach(x=>x.classList.toggle('on',x.dataset.p===t));renderPlay()}
@@ -174,7 +187,7 @@ function renderUsers(){const q=$('auQ').value.trim().toLowerCase();
   renderUsers()}})}
 async function loadUsers(){$('auList').innerHTML='<p class="msg">Loading…</p>';
  try{const {data,error}=await sb.rpc('admin_list_users');if(error)throw error;auUsers=data||[];renderUsers()}catch(e){$('auList').innerHTML=`<p class="msg">${esc(adminErr(e))}</p>`}}
-function openAdmin(){if(!(S&&S.perms&&S.perms.admin))return;const on=store.get('bb3:admin')!==false;$('swAdmin').classList.toggle('on',on);$('swAdmin').setAttribute('aria-checked',on);$('mAdmin').classList.add('on');loadUsers();if(window.BBQR)BBQR.adminInit()}
+function openAdmin(){if(!(S&&S.perms&&S.perms.admin))return;const on=store.get('bb3:admin')!==false;$('swAdmin').classList.toggle('on',on);$('swAdmin').setAttribute('aria-checked',on);$('mAdmin').classList.add('on');loadUsers();if(window.BBNFC)BBNFC.adminInit()}
 $('adminOpen').onclick=openAdmin;$('auRef').onclick=loadUsers;$('auQ').addEventListener('input',renderUsers);
 $('auSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{auFilter=b.dataset.u;$('auSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderUsers()});
 $('swAdmin').onclick=()=>{const on=store.get('bb3:admin')===false;store.set('bb3:admin',on);$('swAdmin').classList.toggle('on',on);$('swAdmin').setAttribute('aria-checked',on);if(window.BBMap)BBMap.refreshPerms();toast(on?"Admin mode on":"Admin mode off")};
@@ -185,6 +198,7 @@ $('swSound').onclick=()=>{store.set('bb3:mute',!store.get('bb3:mute'));render()}
 $('saveName').onclick=async()=>{const n=$('pName').value.trim();if(!/^[A-Za-z0-9_ ]{3,20}$/.test(n)){toast("Username: 3–20 letters or numbers");SFX.bad();return}
  if(n===S.name)return;const {error}=await sb.from('profiles').update({username:n}).eq('id',S.uid);
  if(error){toast(error.code==='23505'?"Username taken":"Couldn't save that username");SFX.bad();return}S.name=n;lbCache={};render();toast("Saved!");SFX.ok()};
+$('relink').onclick=()=>openScanner(async v=>{const {error}=await sb.rpc('link_student_id',{p_id:v});if(error){toast("That ID can't be linked");SFX.bad();return}S.id=v.toUpperCase();render();toast("ID linked");SFX.ok()});
 $('chPw').onclick=()=>{$('newPw').value='';$('pwMsg').textContent='';$('mPw').classList.add('on')};
 $('pwGo').onclick=guard($('pwGo'),$('pwMsg'),async()=>{const p=$('newPw').value;if(p.length<8){$('pwMsg').textContent="Password needs 8 or more characters.";SFX.bad();return}
  const {error}=await sb.auth.updateUser({password:p});if(error)throw error;closeAll();toast("Password changed");SFX.ok()});
@@ -219,7 +233,7 @@ async function handle(f){cur=null;$('res').style.display='none';$('scanMsg').tex
 let adding=false;
 $('addBin').onclick=async()=>{if(!cur||adding)return;adding=true;const c=cur;
  try{let rs=await sb.rpc('record_scan',{p_item_key:slug(c.item)});
-  if(rs.error&&/nfc_required/.test(rs.error.message||'')&&window.BBQR){if(!await BBQR.verify())return;rs=await sb.rpc('record_scan',{p_item_key:slug(c.item)})}
+  if(rs.error&&/nfc_required/.test(rs.error.message||'')&&window.BBNFC){if(!await BBNFC.verify())return;rs=await sb.rpc('record_scan',{p_item_key:slug(c.item)})}
   const {data,error}=rs;if(error)throw error;
   roll();const t=todayStr();S.pts=data.total_points;S.items=data.items;S.streak=data.streak;S.last=t;
   S.mats[c.m]=(S.mats[c.m]||0)+1;S.dly.scans++;if(c.item==="Aluminum can")S.dly.cans++;if(c.m==="Plastic")S.wkl.plastic++;

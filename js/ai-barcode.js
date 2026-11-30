@@ -1,3 +1,43 @@
+/* Reused from v3: barcode scanning (BarcodeDetector / zxing-wasm) and on-device CLIP analyzer with first-load progress. */
+// ---- barcode: native BarcodeDetector if present, else zxing-wasm (fast C++ decoder) ----
+const FORMATS=["Code128","Code39","Codabar","ITF","EAN-13","UPC-A","QRCode"]; // trim to your ID's format for max speed
+let camStream=null,scanning=false,nativeDet=null;
+try{nativeDet=new BarcodeDetector({formats:["code_128","code_39","codabar","itf","ean_13","upc_a","qr_code"]})}catch(e){}
+const wasmRead=()=>window.ZXingWASM&&ZXingWASM.readBarcodes;
+function stopCam(){scanning=false;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}$('cam').style.display='none'}
+function gotId(t){stopCam();$('sid').value=t;$('loginMsg').textContent="Got it: "+t+". Tap Use this ID.";if(navigator.vibrate)navigator.vibrate(80)}
+$('scanBtn').onclick=async()=>{
+  if(scanning||camStream)return;
+  if(!nativeDet&&!wasmRead()){$('loginMsg').textContent="Scanner is still loading. Check your connection and try again.";return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){$('loginMsg').textContent="Camera is blocked. Allow camera access, upload a barcode photo, or type your ID.";return}
+  try{await camStream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+  const v=$('cam');v.srcObject=camStream;v.style.display='block';await v.play();scanning=true;$('loginMsg').textContent="Point at the barcode. It scans as it focuses.";
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let n=0;
+  while(scanning){
+    try{
+      if(v.videoWidth){
+        let text=null;
+        if(nativeDet){const r=await nativeDet.detect(v);if(r.length)text=r[0].rawValue}
+        else{ // wide center band (barcodes are wide), downscaled for speed
+          const sh=v.videoHeight*0.5,k=Math.min(1,1280/v.videoWidth),w=Math.round(v.videoWidth*k),h=Math.round(sh*k); // keep aspect ratio (v4 stretched the band)
+          cv.width=w;cv.height=h;cx.drawImage(v,0,(v.videoHeight-sh)/2,v.videoWidth,sh,0,0,w,h);
+          const r=await ZXingWASM.readBarcodes(cx.getImageData(0,0,w,h),{formats:FORMATS,tryHarder:(++n%3===0),tryRotate:true,tryInvert:true,maxNumberOfSymbols:1});
+          if(r.length)text=r[0].text}
+        if(text)return gotId(text)}
+    }catch(e){}
+    await new Promise(r=>requestAnimationFrame(r))}
+};
+$('upBtn').onclick=()=>$('bcFile').click();
+$('bcFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{let t=null;
+    if(wasmRead()){const r=await ZXingWASM.readBarcodes(f,{formats:FORMATS,tryHarder:true,tryRotate:true,tryInvert:true,maxNumberOfSymbols:1});if(r.length)t=r[0].text}
+    else if(nativeDet){const r=await nativeDet.detect(await createImageBitmap(f));if(r.length)t=r[0].rawValue}
+    if(t){$('sid').value=t;$('loginMsg').textContent="Got it: "+t}else $('loginMsg').textContent="No barcode found. Try a sharper, closer photo."}
+  catch(err){$('loginMsg').textContent="Couldn't read that photo."}
+  e.target.value=""};
+
+
 /* ---------- first-time AI loader ---------- */
 const files={};
 function bootShow(){$('boot').classList.add('on')}
