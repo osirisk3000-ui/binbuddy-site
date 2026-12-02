@@ -19,8 +19,8 @@ function dist(a,b,c,d){const R=6371000,r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 const inCat=b=>filter==='All'||b.t===filter;
 const vis=()=>areaF==='Inside'?[]:bins.filter(b=>b.area==='outside'&&inCat(b)); // pins on the map (outside bins)
-const visList=()=>bins.filter(b=>inCat(b)&&(areaF==='All'||(areaF==='Outside')===(b.area==='outside')));
-const showBlds=()=>areaF!=='Outside';
+const visList=()=>bins.filter(b=>inCat(b));
+const showBlds=()=>false;
 const bldName=id=>{const b=blds.find(x=>x.id===id);return b?b.n:'Building'};
 const floorOf=id=>floors.find(f=>f.id===id);
 function kick(){if(!isOpen||raf)return;raf=requestAnimationFrame(loop)}
@@ -32,7 +32,7 @@ new ResizeObserver(resize).observe(wrap);
 /* ---- base map: MapLibre + OpenFreeMap, kept in lockstep with our canvas camera ---- */
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)};
 const STYLES=[['auto','Auto (follows theme)'],['liberty','Liberty'],['bright','Bright'],['positron','Positron (light, minimal)'],['dark','Dark'],['fiord','Fiord']];
-const pick='auto';let found=null;
+let pick='auto',found=null;
 const styleUrl=()=>'https://tiles.openfreemap.org/styles/'+(pick==='auto'?(isDark()?'dark':'liberty'):pick);
 const glZoom=()=>Math.log2(40075016.686*Math.cos(C.lat*Math.PI/180)/(512*C.mpp));
 function initBase(){if(gl||glErr||!hasView||!W)return;
@@ -190,7 +190,7 @@ function renderInfo(){const b=bins.find(x=>x.id===sel);
  if(r&&r.loading)act='<p class="msg" style="margin-top:8px">Finding a walking route…</p>';
  else if(r)act=`<p style="margin-top:8px;font-weight:600">🚶 ${fmt(r.dist)} · about ${Math.max(1,Math.round(r.dist/80))} min walk</p>${r.pts?'':'<p class="msg">Couldn’t load the route. Showing a straight line.</p>'}<div class="stack two" style="margin-top:8px"><a class="btn sm sun" href="${mapsUrl(b)}" target="_blank" rel="noopener">Open in Maps</a><button class="btn out sm" id="miClear" style="width:100%">Clear route</button></div>`;
  else act='<button class="btn sm" id="miWalk" style="margin-top:10px;width:100%">Walk there</button>';
- $('mapInfo').innerHTML=`<div class="mi"><div style="width:40px;flex:none">${binSvgSmall(BINCOL[b.t])}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small class="msg">${b.t} · <span class="tagio out">Outside · always open</span>${d?' · '+d:''}</small></div><button class="x" id="miX" aria-label="Close">✕</button></div>${act}${canAdmin()?`<button class="btn out sm" data-nfc="${b.id}" style="margin-top:8px;width:100%">NFC stickers</button>`:''}${canDelete(b)?'<button class="btn out sm" id="miDel" style="margin-top:8px;width:100%">Delete this bin</button>':''}`;
+ $('mapInfo').innerHTML=`<div class="mi"><div style="width:40px;flex:none">${binSvgSmall(BINCOL[b.t])}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small class="msg">${b.t} · <span class="tagio out">Outside · always open</span>${d?' · '+d:''}</small></div><button class="x" id="miX" aria-label="Close">✕</button></div>${act}${canAdmin()?`<button class="btn out sm" data-qr-admin="${b.id}" style="margin-top:8px;width:100%">QR codes</button>`:''}${canDelete(b)?'<button class="btn out sm" id="miDel" style="margin-top:8px;width:100%">Delete this bin</button>':''}`;
  $('mapInfo').hidden=false;$('miX').onclick=deselect;const w=$('miWalk');if(w)w.onclick=()=>walkTo(b);const c=$('miClear');if(c)c.onclick=()=>{route=null;renderInfo();kick()};const del=$('miDel');if(del)del.onclick=()=>removeBin(b)}
 function select(id,focus){const b=bins.find(x=>x.id===id);if(!b)return;if(b.area==='inside'){deselect();openBuilding(b.bid,b.fid);return}hl=null;pendB=null;sel=id;if(route&&route.bin.id!==id)route=null;renderInfo();
  if(focus){fly(b.lat,b.lng,Math.min(C.mpp,.8))}else{const[x,y]=toS(b.lat,b.lng);if(x<30||x>W-30||y<60||y>H-170)fly(b.lat,b.lng,C.mpp,350)}kick()}
@@ -211,18 +211,14 @@ function renderList(){const L=visList().map(b=>({b,d:me?dist(me.lat,me.lng,b.lat
  else h=`<p class="msg" style="margin:0 0 4px">${L.length} bin${L.length===1?'':'s'}${me?', nearest first':''}</p>`+L.map(({b,d})=>`<button class="li bl" data-id="${b.id}"><div style="width:38px;flex:none">${binSvgSmall(BINCOL[b.t]).replace('width="40" height="40"','width="38" height="38"')}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small>${b.t}${d!=null?' · '+fmt(d):''}</small> ${b.area==='inside'?`<span class="tagio in">Inside · ${esc(bldName(b.bid))}${floorOf(b.fid)?' · '+esc(floorOf(b.fid).label):''}</span>`:'<span class="tagio out">Outside</span>'}</div></button>`).join('');
  $('binList').innerHTML=h;$('binList').querySelectorAll('.bl').forEach(el=>el.onclick=()=>{select(+el.dataset.id,true);const b=bins.find(x=>x.id===+el.dataset.id);if(b&&b.area==='outside')wrap.scrollIntoView({behavior:'smooth',block:'center'})})}
 const LEGACY='id,name,category,lat,lng,created_by',NEWCOLS=LEGACY+',area,building_id,floor_id';
-function updateCount(err){const i=bins.filter(b=>b.area!=='outside').length,n=bins.length,w='trash can'+(n===1?'':'s')+' on campus';
- $('mapCount').textContent=err?'Couldn’t count the trash cans':n+' '+w+(i?' · '+i+' inside':'');
- $('homeBinsN').textContent=err?'–':n;$('homeBinsSub').textContent=err?'trash cans on campus':w.replace(/^trash cans?/,n===1?'trash can':'trash cans')}
+function updateCount(err){const n=bins.length;$('mapCountN').textContent=err?'–':n;$('binListN').textContent=err?'':'· '+n;
+ $('homeBinsN').textContent=err?'–':n;$('homeBinsSub').textContent='trash cans on campus'}
 function loadBins(){if(loadP||!sb)return loadP;loading=true;renderList();
  loadP=(async()=>{
   try{let r=await sb.from('bins').select(NEWCOLS).not('lat','is',null).not('lng','is',null).order('id',{ascending:false}).limit(1000);
    if(r.error)r=await sb.from('bins').select(LEGACY).not('lat','is',null).not('lng','is',null).order('id',{ascending:false}).limit(1000); // schema_patch_4.sql not run yet
    if(r.error)throw r.error;
-   bins=r.data.map(b=>({id:b.id,n:b.name,t:b.category,lat:b.lat,lng:b.lng,mine:!!S&&b.created_by===S.uid,area:b.area||'outside',bid:b.building_id||null,fid:b.floor_id||null}));loadErr='';
-   try{const[bl,fl]=await Promise.all([sb.from('buildings').select('id,name,lat,lng').order('id'),sb.from('floors').select('id,building_id,label,level,closed').order('level').order('id')]);
-    blds=bl.error?[]:bl.data.map(b=>({id:b.id,n:b.name,lat:b.lat,lng:b.lng}));floors=fl.error?[]:fl.data.map(f=>({id:f.id,b:f.building_id,label:f.label,lv:f.level,closed:f.closed}))}catch(e){blds=[];floors=[]}
-   for(const b of blds)b.cnt=bins.filter(x=>x.bid===b.id).length}
+   bins=r.data.filter(b=>!b.area||b.area==='outside').map(b=>({id:b.id,n:b.name,t:b.category,lat:b.lat,lng:b.lng,mine:!!S&&b.created_by===S.uid,area:'outside',bid:null,fid:null}));loadErr='';blds=[];floors=[];}
   catch(e){console.warn('bins load failed',e);bins=[];blds=[];floors=[];loadErr='Couldn’t load bins. Check your connection (and that the schema patches have been run).'}
   finally{loading=false;loadP=null}
   updateCount(!!loadErr);renderList();if($('mBld').classList.contains('on'))renderBld();if(!hasView&&bins.length&&isOpen)fitAll();kick()})();
@@ -322,7 +318,7 @@ function renderBld(){const b=blds.find(x=>x.id===curB);if(!b){$('mBld').classLis
  if(adm)h+=`<div class="inl"><input type="text" id="bFlName" maxlength="20" placeholder="New floor, e.g. 1, 2, Basement" aria-label="New floor name"><button class="btn sm" id="bFlAdd">Add floor</button></div>`;
  if(f){h+=`<h4>${esc(f.label)} ${f.closed?'<span class="tagio closed">Marked closed</span>':''}</h4>`;
   if(f.closed)h+=`<div class="note bad">This floor is marked closed, so its trash cans may not be reachable right now. Use an outside bin instead.</div>`;
-  h+=here.length?here.map(x=>`<div class="li"><div style="width:38px;flex:none">${binSvgSmall(BINCOL[x.t]).replace('width="40" height="40"','width="38" height="38"')}</div><div class="grow"><b>${esc(x.n)}</b>${x.mine?' <span class="tag">YOURS</span>':''}<br><small>${x.t}</small></div>${adm?`<button class="x2" data-nfc="${x.id}" aria-label="NFC stickers for this bin">📡</button>`:''}${canDelete(x)?`<button class="x2" data-del="${x.id}" aria-label="Delete this bin">🗑</button>`:''}</div>`).join(''):`<p class="msg">No trash cans on this floor yet.</p>`;
+  h+=here.length?here.map(x=>`<div class="li"><div style="width:38px;flex:none">${binSvgSmall(BINCOL[x.t]).replace('width="40" height="40"','width="38" height="38"')}</div><div class="grow"><b>${esc(x.n)}</b>${x.mine?' <span class="tag">YOURS</span>':''}<br><small>${x.t}</small></div>${adm?`<button class="x2" data-qr-admin="${x.id}" aria-label="QR codes for this bin">📡</button>`:''}${canDelete(x)?`<button class="x2" data-del="${x.id}" aria-label="Delete this bin">🗑</button>`:''}</div>`).join(''):`<p class="msg">No trash cans on this floor yet.</p>`;
   if(canAdd())h+=`<button class="btn sun" id="bAddBin" style="margin-top:10px">Add a trash can on ${esc(f.label)}</button>`;
   if(adm)h+=`<div class="stack two" style="margin-top:10px"><button class="btn out sm" id="bFlClose" style="width:100%">${f.closed?'Mark open':'Mark closed'}</button><button class="btn danger sm" id="bFlDel" style="width:100%">Delete floor</button></div>`}
  h+=`<h4>Outside nearby <span class="tagio out">always available</span></h4>`+(near.length?near.map(o=>`<button class="li bl" data-o="${o.x.id}"><div style="width:38px;flex:none">${binSvgSmall(BINCOL[o.x.t]).replace('width="40" height="40"','width="38" height="38"')}</div><div class="grow"><b>${esc(o.x.n)}</b><br><small>${o.x.t} · ${fmt(o.d)} away</small></div></button>`).join(''):`<p class="msg">No outside bins mapped within 80 m yet.</p>`);
@@ -347,7 +343,8 @@ $('binCancel').onclick=()=>{$('mBin').classList.remove('on');if(pend&&pend.floor
 $('nearBtn').onclick=async()=>{if(!me){const m=await locate(false);if(!m)return}const L=bins.filter(b=>b.area==='outside'&&inCat(b));if(!L.length){msg('No outside bins of that type yet.');return}msg('');
  const n=L.reduce((a,b)=>dist(me.lat,me.lng,b.lat,b.lng)<dist(me.lat,me.lng,a.lat,a.lng)?b:a);select(n.id,false);walkTo(n)};
 $('mapLoc').onclick=()=>{requestCompass();locate(true)};$('hintLoc').onclick=()=>{requestCompass();locate(true)};
-document.querySelectorAll('#binSeg button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('#binSeg button').forEach(x=>x.classList.toggle('on',x===b));if(sel!=null&&!vis().some(x=>x.id===sel))deselect();renderList();kick()});
+const filterEl=$('binFilter');if(filterEl)filterEl.onchange=()=>{filter=filterEl.value;if(sel!=null&&!vis().some(x=>x.id===sel))deselect();renderList();kick()};
+ const styleEl=$('mapStyle');if(styleEl){styleEl.value=pick;styleEl.onchange=()=>{pick=styleEl.value;glStyle='';syncBase();kick()}}
 new MutationObserver(()=>{readCol();kick()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCol();kick()});
 function open(){isOpen=true;readCol();resize();if(me)startWatch();$('mapHint').hidden=hasView;requestCompass();setAuto(auto);refreshPerms();loadBins();syncBase();kick();tilesSoon()}

@@ -1,4 +1,4 @@
-# BinBuddy (v18)
+# BinBuddy (v20)
 
 Snap your trash, find the right bin, earn points. Static site (GitHub Pages) + Supabase.
 
@@ -34,3 +34,24 @@ Smoke-tested in headless Chromium against a mock of Supabase (no page errors on 
 
 ## v18: Google sign-in
 OAuth buttons (hidden until enabled in `js/config.js`), PKCE return handling, username prompt for new Google users. Setup: SETUP.md "v18". Service worker cache is `binbuddy-v18`.
+
+
+## v19 redesign update
+This build removes the student-ID/barcode login UI and removes NFC tap/write flows. Email/password auth remains available. Google and Apple sign-in are supported by the existing Supabase OAuth buttons, but they remain hidden until their providers are configured in Supabase and enabled in `js/config.js`.
+
+### New QR + GPS verification
+1. Apply `supabase/schema_patch_8.sql` in the Supabase SQL Editor after schema patches 1–7 (and after patch 5 created the QR token tables/functions).
+2. In BinBuddy, open Admin panel → turn on **Require QR + location check** only after printing and attaching the QR codes.
+3. Open a bin on the map → QR codes → Generate QR code → View / print. Each generated token is unique to that bin.
+4. Players scan an item, tap **Add to bin**, scan the bin's QR label, and allow location access. The server checks the supplied GPS fix against the bin's saved map coordinates (120 m radius; reported accuracy must be 75 m or better) before creating a short-lived check-in.
+
+**Important security limit:** browser GPS is a useful proximity deterrent, not tamper-proof proof of presence. A determined person with a modified device or spoofed location may bypass it. QR labels can also be photographed/copied. Keep rate limits enabled and treat campus totals as app-reported scans, not verified disposal weights.
+
+### Current scope choices
+- The map only displays outdoor bins. Building interiors and floor management are hidden for now; old records remain in the database.
+- The bin filter and map style are compact dropdowns; the full bin directory is collapsed by default.
+- Campus impact totals now show all-time app scans split by Recycling, Compost, and Trash after patch 8 is applied.
+- The on-device item classifier remains in place to avoid paid image APIs and keep scans private/offline after its model is cached. Its predictions are approximate; do not treat them as authoritative sorting instructions without checking campus rules.
+
+## v20: v19 functions in the v18 look
+Everything functional from the v19 redesign (QR + location check, campus totals, map dropdowns, collapsed bin list, no student-ID/NFC UI) running in the v18 interface: its stylesheet, tiles, round Scan button, rounded type, motion and sounds. The new v19 controls are styled to match. Run `schema_patch_8.sql` if you have not (see V19-CHANGELOG.md). Service worker cache is `binbuddy-v20`.

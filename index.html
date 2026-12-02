@@ -25,7 +25,7 @@
 <label class="msg" for="lgEmail">Email</label><input type="email" id="lgEmail" autocomplete="email" inputmode="email">
 <label class="msg" for="lgPass">Password</label><input type="password" id="lgPass" autocomplete="current-password">
 <button class="btn" id="lgGo">Log in</button><button class="btn out" id="toReset" style="margin-top:10px">Forgot password</button>
-<button class="btn out" id="lgId" style="margin-top:10px">Log in with student ID</button><p class="msg">Linked your ID in Profile? Scan it and we’ll email you a one-time code.</p><p class="msg" id="lgMsg" role="status"></p></div><button class="btn out" data-back style="margin-top:12px">Back</button></section>
+<p class="msg" id="lgMsg" role="status"></p></div><button class="btn out" data-back style="margin-top:12px">Back</button></section>
 <section class="screen" id="reset"><h2>Reset password</h2><div class="card">
 <label class="msg" for="rsEmail">Email</label><input type="email" id="rsEmail" autocomplete="email" inputmode="email"><button class="btn out" id="rsSend">Email me a code</button>
 <label class="msg" for="rsCode" style="display:block;margin-top:12px">Code from the email</label><input type="text" id="rsCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
@@ -55,10 +55,10 @@
    <div class="chips"><div class="chip"><span>Points</span><b id="rPts"></b></div><div class="chip"><span>Material</span><b id="rMat"></b></div><div class="chip"><span>Goes in</span><b id="rBin"></b></div></div>
    <div class="fact"><div id="rFi"></div><span id="rFact"></span></div><button class="btn sun" id="addBin">Add to bin</button></div></div></div></div>
 
- <div class="view" id="v-map"><h2>Bin map</h2><p class="msg" id="mapCount" role="status" style="margin:-6px 2px 10px">Counting trash cans…</p>
-<div class="seg" id="binSeg"><button class="on" data-f="All">All</button><button data-f="Recycling">Recycling</button><button data-f="Compost">Compost</button><button data-f="Trash">Trash</button></div>
+ <div class="view" id="v-map"><h2>Bin map</h2><div class="map-count" id="mapCount" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><b id="mapCountN">–</b><span>cans on campus</span></div>
+<div class="map-controls"><div class="filterbar"><label for="binFilter">Show</label><select id="binFilter" aria-label="Filter bins"><option>All</option><option>Recycling</option><option>Compost</option><option>Trash</option></select></div><div class="filterbar"><label for="mapStyle">Map theme</label><select id="mapStyle" aria-label="Map theme"><option value="auto">Auto</option><option value="liberty">Liberty</option><option value="bright">Bright</option><option value="positron">Light</option><option value="dark">Dark</option><option value="fiord">Fiord</option></select></div></div>
 <div class="bento"><div>
-<div class="srch"><input type="text" enterkeyhint="search" id="srQ" placeholder="Search buildings or places" aria-label="Search the map" maxlength="80" autocomplete="off"><button class="btn sm" id="srGo">Search</button><button class="btn out sm" id="srClear" hidden aria-label="Clear search">✕</button></div><div class="srres" id="srRes" hidden></div>
+<div class="srch"><input type="text" enterkeyhint="search" id="srQ" placeholder="Search campus or nearby" aria-label="Search the map" maxlength="80" autocomplete="off"><button class="btn sm" id="srGo">Search</button><button class="btn out sm" id="srClear" hidden aria-label="Clear search">✕</button></div><div class="srres" id="srRes" hidden></div>
 <div class="mapwrap" id="mapWrap"><div id="mapBase" aria-hidden="true"></div><canvas id="mapCv" aria-label="Map of bins. The list below has the same bins."></canvas>
 <div class="fab" id="addBtns" hidden><button class="btn" id="binHere">+ Add a bin</button></div>
 <div class="mapbtns"><button class="mbtn" id="mapAuto" aria-pressed="true" aria-label="Auto orientation: map follows the way you face" title="Auto orientation"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button><button class="mbtn" id="mapLoc" aria-label="Find my location"><svg class="i" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
@@ -69,7 +69,7 @@
 <div class="placebar" id="placeBar" hidden><p id="placeTxt">Drag the map so the pin sits on the bin.</p><div class="stack two"><button class="btn sun sm" id="placeOk" style="width:100%">Place pin here</button><button class="btn out sm" id="placeNo" style="width:100%">Cancel</button></div></div></div>
 <button class="btn sun" id="nearBtn" style="margin-top:12px">Walk to the nearest bin</button>
 <p class="msg" id="mapMsg" role="status"></p></div>
-<div class="card" id="binList"></div></div></div>
+<details class="card bin-list"><summary>View all bins <span id="binListN"></span></summary><div id="binList"></div></details></div></div>
 
 <div class="view" id="v-play"><h2>Play</h2><div class="seg" id="playSeg"><button class="on" data-p="lb">Leaderboard</button><button data-p="ch">Challenges</button></div><div id="playBody"></div></div>
 
@@ -82,7 +82,7 @@
 <h2>Achievements</h2><div class="rowh" id="badges2"></div></div>
 <div><details class="card set"><summary>Settings</summary>
 <div class="row"><span>Email</span><b id="mEmail" style="font-size:13px;word-break:break-all"></b></div>
-<div class="row"><span>Student ID<br><small class="msg" id="mId"></small></span><button class="btn out sm" id="relink">Link ID</button></div>
+
 <div class="row"><span>Dark mode</span><button class="sw" id="swTheme" role="switch" aria-label="Dark mode"></button></div>
 <div class="row"><span>Sound effects</span><button class="sw on" id="swSound" role="switch" aria-label="Sound effects"></button></div>
 <div class="stack" style="margin-top:12px"><button class="btn out" id="chPw">Change password</button><button class="btn out" id="howInstall">Add to home screen</button></div></details>
@@ -94,11 +94,6 @@
 <button data-v="me" aria-label="Profile"><span id="n5"></span><span class="nb">Profile</span></button></nav>
 </section></main>
 
-<div class="modal" id="mScan" role="dialog" aria-modal="true"><div class="sheet"><h3>Scan your student ID</h3><video id="cam" playsinline muted></video>
- <button class="btn" id="scanBtn" style="margin-top:10px">Start camera</button>
- <label class="msg" for="sid" style="display:block;margin-top:12px">Or upload a barcode photo, or type the number</label><input type="text" id="sid" inputmode="numeric">
- <div class="stack"><button class="btn out" id="upBtn">Upload barcode photo</button><button class="btn sun" id="useId">Use this ID</button><button class="btn out" data-close>Cancel</button></div>
- <input type="file" id="bcFile" accept="image/*" hidden><p class="msg" id="loginMsg" role="status"></p></div></div>
 <div class="modal" id="mPw" role="dialog" aria-modal="true"><div class="sheet"><h3>Change password</h3><label class="msg" for="newPw">New password (8+ characters)</label><input type="password" id="newPw" autocomplete="new-password"><button class="btn sun" id="pwGo">Save password</button><button class="btn out" data-close style="margin-top:10px">Cancel</button><p class="msg" id="pwMsg" role="status"></p></div></div>
 <div class="modal" id="mInfo" role="dialog" aria-modal="true"><div class="sheet"><div id="iArt" style="width:96px;height:96px"></div><h3 id="iT" style="font-size:22px"></h3><p class="msg" id="iBin" style="font-weight:600"></p><p id="iD" style="margin:10px 0"></p><p class="msg" id="iEx"></p><button class="btn" data-close style="margin-top:14px">Got it</button></div></div>
 <div class="modal" id="mGen" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><div id="gMas" style="display:grid;place-items:center"></div><h3 id="gT" style="font-size:24px"></h3><p class="msg" id="gD"></p><button class="btn sun" data-close style="margin-top:14px">Awesome</button></div></div>
@@ -107,20 +102,20 @@
 <div class="modal" id="mBldNew" role="dialog" aria-modal="true"><div class="sheet"><h3>Set up this building</h3><p class="msg">Give it a name people will recognize. You’ll add floors next.</p>
  <label class="msg" for="bnName">Building name</label><input type="text" id="bnName" maxlength="60" placeholder="e.g. Science Hall">
  <button class="btn sun" id="bnSave" style="margin-top:10px">Create building</button><button class="btn out" data-close style="margin-top:10px">Cancel</button><p class="msg" id="bnMsg" role="status"></p></div></div>
-<div class="modal" id="mAdmin" role="dialog" aria-modal="true"><div class="sheet"><h3>Admin panel</h3>
- <div class="row"><span>Admin mode<br><small class="msg">On: you can add bins, buildings and floors. Off: you see the app like everyone else.</small></span><button class="sw on" id="swAdmin" role="switch" aria-label="Admin mode"></button></div>
- <div class="row" style="margin-top:12px"><span>Require NFC sticker tap<br><small class="msg">On: people must tap a bin’s NFC sticker before points are awarded. Turn on only after the stickers are in place.</small></span><button class="sw" id="swNfc" role="switch" aria-checked="false" aria-label="Require NFC sticker tap" disabled></button></div><p class="msg" id="nfcAdmMsg"></p>
- <h2 style="font-size:16px;margin:16px 0 4px">Who can add bins</h2><p class="msg" style="margin-top:0">Switch a person on to let them add bins (outside and inside). Everyone else can still view the map and use every bin.</p>
+<div class="modal" id="mAdmin" role="dialog" aria-modal="true"><div class="sheet admin-sheet"><div class="admin-head"><h3>Admin panel</h3><button class="x2" data-close aria-label="Close admin panel">✕</button></div>
+ <div class="row"><span>Admin mode<br><small class="msg">On: you can add or manage campus bins and their QR labels. Off: you see the app like everyone else.</small></span><button class="sw on" id="swAdmin" role="switch" aria-label="Admin mode"></button></div>
+ <div class="row" style="margin-top:12px"><span>Require QR + location check<br><small class="msg">On: people must scan the bin’s QR code and be nearby before points are awarded. Turn on after QR labels are placed.</small></span><button class="sw" id="swQr" role="switch" aria-checked="false" aria-label="Require QR + location check"></button></div><p class="msg" id="qrAdmMsg"></p>
+ <h2 style="font-size:16px;margin:16px 0 4px">Who can add bins</h2><p class="msg" style="margin-top:0">Switch a person on to let them add campus bins. Everyone else can still view the map and use every bin.</p>
  <div class="srch" style="margin-top:10px"><input type="text" id="auQ" placeholder="Search username or email" aria-label="Search users" maxlength="60" autocomplete="off"><button class="btn out sm" id="auRef">Refresh</button></div>
  <div class="seg" id="auSeg" style="margin:0 0 6px"><button class="on" data-u="all">Everyone</button><button data-u="yes">Has access</button></div>
  <div id="auList"></div><button class="btn out" data-close style="margin-top:12px">Close</button></div></div>
-<div class="modal" id="mNfc" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><div class="nfring" id="nfRing"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 8.5a5 5 0 010 7M9.5 6a9 9 0 010 12M13 3.5a13 13 0 010 17"/></svg></div>
- <h3 id="nfT">Tap the sticker on the bin</h3><p class="msg" id="nfD"></p><p class="msg" id="nfMsg" role="status" style="color:var(--pri);font-weight:600"></p>
- <button class="btn" id="nfRetry" hidden>Start NFC</button><button class="btn out" id="nfQr" style="margin-top:6px">Scan the bin’s QR code</button><button class="btn out" id="nfDone" hidden style="margin-top:10px">I tapped the NFC sticker</button><button class="btn out" id="nfCancel" style="margin-top:10px">Cancel</button></div></div>
+<div class="modal" id="mQrVerify" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><div class="nfring" id="nfRing"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM14 14h2v2h-2z"/></svg></div>
+ <h3 id="nfT">Scan the QR code on the bin</h3><p class="msg" id="nfD"></p><p class="msg" id="nfMsg" role="status" style="color:var(--pri);font-weight:600"></p>
+ <button class="btn" id="nfRetry" hidden>Scan QR</button><button class="btn out" id="nfQr" style="margin-top:6px">Scan the bin’s QR code</button><button class="btn out" id="nfDone" hidden style="margin-top:10px">QR scanned</button><button class="btn out" id="nfCancel" style="margin-top:10px">Cancel</button></div></div>
 <div class="modal" id="mQr" role="dialog" aria-modal="true"><div class="sheet"><h3>Scan the QR code on the bin</h3><div class="qrcam"><video id="qrVid" playsinline muted></video><div class="qrframe"></div></div><p class="msg" id="qrMsg" role="status" style="text-align:center"></p><button class="btn out" id="qrCancel">Cancel</button></div></div>
-<div class="modal" id="mQrShow" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><h3>QR code for this bin</h3><div id="qsBox" class="qsbox"></div><p class="msg" id="qsCap"></p><p class="msg">Print it and stick it on the bin next to the NFC sticker. Anyone who can photograph it can use it, so keep it on the bin itself.</p><div class="stack two"><button class="btn sun" id="qsPrint" style="width:100%">Print</button><button class="btn out" data-close style="width:100%">Close</button></div></div></div>
+<div class="modal" id="mQrShow" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><h3>QR code for this bin</h3><div id="qsBox" class="qsbox"></div><p class="msg" id="qsCap"></p><p class="msg">Print this unique code and attach it to the matching bin. QR + nearby location checks help discourage remote scans.</p><div class="stack two"><button class="btn sun" id="qsPrint" style="width:100%">Print</button><button class="btn out" data-close style="width:100%">Close</button></div></div></div>
 <div id="qrPrint" aria-hidden="true"></div>
-<div class="modal" id="mNfcAdm" role="dialog" aria-modal="true"><div class="sheet"><h3>NFC stickers</h3><div id="ntBody"></div><button class="btn out" data-close style="margin-top:12px">Close</button></div></div>
+<div class="modal" id="mQrAdmin" role="dialog" aria-modal="true"><div class="sheet"><h3>QR codes for this bin</h3><div id="ntBody"></div><button class="btn out" data-close style="margin-top:12px">Close</button></div></div>
 <div class="modal" id="mName" role="dialog" aria-modal="true"><div class="sheet"><h3>Pick a username</h3><p class="msg">This is the name on the leaderboard. You can change it later in Profile.</p>
  <label class="msg" for="nmIn">Username (3–20 letters or numbers)</label><input type="text" id="nmIn" maxlength="20" autocomplete="nickname">
  <button class="btn sun" id="nmSave" style="margin-top:10px">Save username</button><button class="btn out" id="nmLater" style="margin-top:10px">Later</button><p class="msg" id="nmMsg" role="status"></p></div></div>
@@ -136,5 +131,5 @@
  <p class="msg">This only happens the first time. The AI model downloads once (about 90 MB), then scanning is instant and works offline. Please keep this page open.</p>
  <div class="bar"><i id="bootBar"></i></div><p class="msg" id="bootTxt">Starting…</p></div></div>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="js/config.js"></script><script defer src="js/app.js"></script><script defer src="js/map.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="js/nfc.js"></script><script defer src="js/motion.js"></script><script defer src="js/ai-barcode.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="js/config.js"></script><script defer src="js/app.js"></script><script defer src="js/map.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="js/qr.js"></script><script defer src="js/motion.js"></script><script defer src="js/ai.js"></script>
 </body></html>
