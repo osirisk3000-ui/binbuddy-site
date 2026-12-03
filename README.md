@@ -1,4 +1,4 @@
-# BinBuddy (v21)
+# BinBuddy (v20)
 
 Snap your trash, find the right bin, earn points. Static site (GitHub Pages) + Supabase.
 
@@ -55,6 +55,3 @@ This build removes the student-ID/barcode login UI and removes NFC tap/write flo
 
 ## v20: v19 functions in the v18 look
 Everything functional from the v19 redesign (QR + location check, campus totals, map dropdowns, collapsed bin list, no student-ID/NFC UI) running in the v18 interface: its stylesheet, tiles, round Scan button, rounded type, motion and sounds. The new v19 controls are styled to match. Run `schema_patch_8.sql` if you have not (see V19-CHANGELOG.md). Service worker cache is `binbuddy-v20`.
-
-## v21: fullness sensors
-Map "Fullness" mode (live pins, list with status tabs and sorting), per-bin gauge + 24 h graph, admin Calibrate / Levels / Device tools (`js/fill.js`), `schema_patch_9.sql`, and ESP32 firmware in `firmware/`. Service worker cache is `binbuddy-v21`. Tested in headless Chromium with mock data only: not with real hardware.
