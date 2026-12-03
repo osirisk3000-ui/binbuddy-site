@@ -1,83 +1,148 @@
-/* BinBuddy v21: live bin fullness.
-   An ESP32 + HC-SR04 posts distance readings to Supabase (bin_sensor_report in
-   supabase/schema_patch_9.sql). This panel shows each sensor's newest reading as
-   "% full" and lets the admin calibrate one: press Calibrate with the sensor over
-   an EMPTY can, and the next reading sets that bin's height. */
+/* BinBuddy v22: one trash can, live.
+   The ESP32 + HC-SR04 posts distance readings to Supabase (bin_sensor_report in
+   supabase/schema_patch_9.sql). This panel draws the newest reading as a filling
+   trash can, with three thresholds you can set (empty / getting full / full) and a
+   Calibrate button that teaches the sensor the height of the empty can. */
 window.BBLive=(()=>{
-const POLL_MS=2500, STALE_MS=20000, RING=213.6; // RING = 2*pi*34
-let rows=[], note='', fail='', noTable=false, loading=false;
+const POLL_MS=2500, STALE_MS=20000, TH_KEY='bb3:live:th';
+const CAN_TOP=56, CAN_BOTTOM=164, CAN_H=CAN_BOTTOM-CAN_TOP;   // svg interior, in svg units
+const DEF={empty:20,warn:60,full:85};
+const C={empty:'#17a574',filling:'#22d3ee',warn:'#ffc533',full:'#e5484d',off:'#5b6573',cal:'#3b82f6'};
+let row=null, note='', fail='', noTable=false, loading=false, zone='';
 const box=()=>document.getElementById('liveBins');
 const isAdmin=()=>!!(typeof S!=='undefined'&&S&&S.perms&&S.perms.admin);
-const stateOf=r=>{
- const age=r.updated_at?Date.now()-Date.parse(r.updated_at):1e9;
- if(age>STALE_MS)return{k:'off',t:'No signal',c:'#5b6573'};
- if(r.calibrating)return{k:'cal',t:'Calibrating…',c:'#3b82f6'};
- if(r.fill_pct==null)return{k:'raw',t:'Needs calibration',c:'#5b6573'};
- if(r.fill_pct>=r.full_pct)return{k:'full',t:'Full · swap the bag',c:'#e5484d'};
- if(r.fill_pct>=Math.round(r.full_pct*.6))return{k:'mid',t:'Filling up',c:'#ffc533'};
- return{k:'ok',t:'Plenty of room',c:'#17a574'};
-};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const yOf=v=>+(CAN_BOTTOM-(CAN_H*v/100)).toFixed(1);   // svg y for a percentage
 const ago=t=>{if(!t)return'never';const s=Math.max(0,Math.round((Date.now()-Date.parse(t))/1000));return s<3?'just now':s+'s ago'};
-function card(r){
- const s=stateOf(r), pct=r.fill_pct==null?0:Math.max(0,Math.min(100,r.fill_pct));
- const depth=(r.empty_cm!=null&&r.distance_cm!=null)?Math.max(0,Math.round(r.empty_cm-r.distance_cm)):null;
- const sub=r.calibrating?'Waiting for the next reading (about 3 s).'
-  :r.fill_pct==null?'Calibrate with the can empty to start measuring.'
-  :pct+'% full'+(depth!=null?' · '+depth+' cm of trash':'');
- return `<div class="live-card">
-  <div class="live-gauge" role="img" aria-label="${esc(r.name)}: ${r.fill_pct==null?'not calibrated':pct+'% full'}">
-   <svg viewBox="0 0 84 84" aria-hidden="true"><circle class="gt" cx="42" cy="42" r="34"/><circle class="gv" cx="42" cy="42" r="34" style="stroke:${s.c};stroke-dasharray:${(pct/100*RING).toFixed(1)} ${RING}"/></svg>
-   <b>${r.fill_pct==null?'—':pct+'%'}</b></div>
-  <div class="grow"><b>${esc(r.name)}</b>
-   <div class="msg" style="margin-top:2px">${esc(sub)}</div>
-   <span class="live-chip" style="background:${s.c}22;color:${s.c}">${esc(s.t)}</span>
-   <span class="msg" style="margin-left:6px">${esc(ago(r.updated_at))}</span></div>
-  ${isAdmin()?`<button class="btn out sm" data-cal="${r.id}" data-on="${r.calibrating?'0':'1'}" style="flex:none;padding:8px 14px">${r.calibrating?'Cancel':'Calibrate'}</button>`:''}
- </div>`;
+
+/* ---------- thresholds (demo: kept on this device) ---------- */
+function fix(t){
+ t.empty=clamp(Math.round(t.empty),0,97);
+ t.warn=clamp(Math.round(t.warn),t.empty+1,98);
+ t.full=clamp(Math.round(t.full),t.warn+1,100);
+ return t;
+}
+function th(){
+ try{
+  const v=JSON.parse(localStorage.getItem(TH_KEY))||{}, t={empty:+v.empty,warn:+v.warn,full:+v.full};
+  if(!isFinite(t.empty)||!isFinite(t.warn)||!isFinite(t.full))return{...DEF};
+  return fix(t);
+ }catch(e){return{...DEF}}
+}
+const saveTh=t=>{try{localStorage.setItem(TH_KEY,JSON.stringify(t))}catch(e){}};
+
+/* ---------- state ---------- */
+function stateOf(r,t){
+ if(!r)return{k:'off',c:C.off,label:'No sensor'};
+ const age=r.updated_at?Date.now()-Date.parse(r.updated_at):1e9;
+ if(age>STALE_MS)return{k:'off',c:C.off,label:'No signal'};
+ if(r.calibrating)return{k:'cal',c:C.cal,label:'Calibrating…'};
+ if(r.fill_pct==null)return{k:'raw',c:C.off,label:'Needs calibration'};
+ const p=r.fill_pct;
+ if(p>=t.full)return{k:'full',c:C.full,label:'Full'};
+ if(p>=t.warn)return{k:'warn',c:C.warn,label:'Getting full'};
+ if(p<=t.empty)return{k:'empty',c:C.empty,label:'Empty'};
+ return{k:'filling',c:C.filling,label:'Filling up'};
+}
+const legend=t=>`<span><i class="d" style="background:${C.empty}"></i>Empty ≤ ${t.empty}%</span>`
+ +`<span><i class="d" style="background:${C.warn}"></i>Getting full ≥ ${t.warn}%</span>`
+ +`<span><i class="d" style="background:${C.full}"></i>Full ≥ ${t.full}%</span>`;
+
+/* ---------- draw ---------- */
+function can(r,s,pct,t){
+ const fillY=yOf(pct), fillH=+(CAN_H*pct/100).toFixed(1);
+ return `<svg viewBox="0 0 150 180" class="tc" aria-hidden="true">
+  <defs>
+   <clipPath id="tcClip"><path d="M32 56h80l-7 98a11 11 0 0 1-11 10H50a11 11 0 0 1-11-10z"/></clipPath>
+   <pattern id="tcTex" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+    <line x1="0" y1="0" x2="0" y2="14" stroke="#000" stroke-opacity=".12" stroke-width="6"/></pattern>
+  </defs>
+  <rect x="62" y="29" width="20" height="12" rx="5" class="tc-lid"/>
+  <rect x="26" y="40" width="92" height="16" rx="8" class="tc-lid"/>
+  <path d="M32 56h80l-7 98a11 11 0 0 1-11 10H50a11 11 0 0 1-11-10z" class="tc-body"/>
+  <g clip-path="url(#tcClip)">
+   <rect class="tc-fill" x="32" y="${fillY}" width="80" height="${fillH}" style="fill:${s.c}"/>
+   <rect class="tc-fill-tex" x="32" y="${fillY}" width="80" height="${fillH}"/>
+  </g>
+  <line class="tc-mk m-empty" x1="32" x2="112" y1="${yOf(t.empty)}" y2="${yOf(t.empty)}"/>
+  <line class="tc-mk m-warn" x1="32" x2="112" y1="${yOf(t.warn)}" y2="${yOf(t.warn)}"/>
+  <line class="tc-mk m-full" x1="32" x2="112" y1="${yOf(t.full)}" y2="${yOf(t.full)}"/>
+ </svg>`;
 }
 function paint(){
  const el=box(); if(!el)return;
- if(!rows.length){
-  if(noTable){el.hidden=false;el.innerHTML=`<div class="note bad">Live bins aren’t set up yet. Run <b>supabase/schema_patch_9.sql</b> in the Supabase SQL editor, then reload.</div>`;return}
+ if(!row){
+  if(noTable){el.hidden=false;el.innerHTML=`<div class="note bad">Live fullness isn’t set up yet. Run <b>supabase/schema_patch_9.sql</b> in the Supabase SQL editor, then reload.</div>`;return}
   if(fail){el.hidden=false;el.innerHTML=`<div class="note bad">${esc(fail)}</div>`;return}
-  if(isAdmin()){el.hidden=false;el.innerHTML=`<div class="card"><p class="msg" style="margin:0">No sensors yet. Add one in Supabase (<b>bin_sensors</b>) and it shows up here with its fill level.</p></div>`;return}
-  el.hidden=true;return}
+  if(isAdmin()){el.hidden=false;el.innerHTML=`<div class="card"><p class="msg" style="margin:0">No sensor yet. Add one row to <b>bin_sensors</b> in Supabase (name + device_key) and it shows up here.</p></div>`;return}
+  el.hidden=true;return;
+ }
+ const t=th(), s=stateOf(row,t), pct=row.fill_pct==null?0:clamp(row.fill_pct,0,100);
+ const depth=(row.empty_cm!=null&&row.distance_cm!=null)?Math.max(0,Math.round(row.empty_cm-row.distance_cm)):null;
+ const info=row.calibrating?'Waiting for the next reading (about 3 s)…'
+  :row.fill_pct==null?'Tap Calibrate with the can empty.'
+  :`${depth!=null?depth+' cm of trash · ':''}${row.empty_cm!=null?Math.round(row.empty_cm)+' cm bin · ':''}${ago(row.updated_at)}`;
  el.hidden=false;
- el.innerHTML=`<h2 style="font-size:16px;margin:14px 0 8px">Live bins <span class="msg" style="font-weight:400">esp32 · updates every 3 s</span></h2>`
-  +rows.map(card).join('')
-  +(note?`<div class="note ok">${esc(note)}</div>`:'')
-  +(fail?`<div class="note bad">${esc(fail)}</div>`:'');
- el.querySelectorAll('[data-cal]').forEach(b=>b.onclick=()=>calibrate(+b.dataset.cal,b.dataset.on==='1'));
+ el.innerHTML=`<div class="card live-panel">
+  <div class="live-head"><div><b>Trash can</b><small>${esc(row.name||'Sensor')}</small></div>
+   <span class="live-chip" style="background:${s.c}22;color:${s.c}">${esc(s.label)}</span></div>
+  <div class="live-hero">${can(row,s,pct,t)}
+   <div class="live-num"><b style="color:${s.c}">${row.fill_pct==null?'—':pct}</b><span>% full</span><p class="msg">${esc(info)}</p></div></div>
+  <div class="live-legend">${legend(t)}</div>
+  <div class="live-marks">
+   <label class="mk k-empty"><span>Empty below</span><b>${t.empty}%</b><input type="range" min="0" max="100" step="1" value="${t.empty}" data-k="empty" aria-label="Empty below percent"></label>
+   <label class="mk k-warn"><span>Getting full at</span><b>${t.warn}%</b><input type="range" min="0" max="100" step="1" value="${t.warn}" data-k="warn" aria-label="Getting full at percent"></label>
+   <label class="mk k-full"><span>Full at</span><b>${t.full}%</b><input type="range" min="0" max="100" step="1" value="${t.full}" data-k="full" aria-label="Full at percent"></label>
+  </div>
+  <button class="btn sun" data-cal="${row.id}" data-on="${row.calibrating?'0':'1'}">${row.calibrating?'Cancel calibration':'Calibrate'}</button>
+  <p class="msg" style="text-align:center;margin-top:8px">${row.calibrating?'Calibration waiting: hold the sensor at the top of the empty can.':'Empty the can, hold the sensor at the top of it, then tap Calibrate.'}</p>
+ </div>`;
+ el.querySelectorAll('input[type=range]').forEach(inp=>{
+  inp.addEventListener('input',()=>{
+   const t2=th(); t2[inp.dataset.k]=+inp.value; const nt=fix(t2); saveTh(nt);
+   el.querySelectorAll('input[type=range]').forEach(i=>{i.value=nt[i.dataset.k];i.closest('.mk').querySelector('b').textContent=nt[i.dataset.k]+'%'});
+   ['empty','warn','full'].forEach((k,i)=>{const l=el.querySelector('.m-'+k);if(l){l.setAttribute('y1',yOf(nt[k]));l.setAttribute('y2',yOf(nt[k]))}});
+   el.querySelector('.live-legend').innerHTML=legend(nt);
+  });
+  inp.addEventListener('change',()=>paint());
+ });
+ el.querySelector('[data-cal]').onclick=function(){calibrate(+this.dataset.cal,this.dataset.on==='1')};
 }
+
+/* ---------- data ---------- */
 async function load(){
  if(loading||!sb||noTable)return;
- const el=box(); if(!el)return;
+ if(!box())return;
  loading=true;
  try{
   const {data,error}=await sb.from('bin_sensors')
-   .select('id,name,empty_cm,distance_cm,fill_pct,full_pct,calibrating,calibrated_at,updated_at')
+   .select('id,name,empty_cm,distance_cm,fill_pct,full_pct,calibrating,updated_at')
    .order('name');
   if(error)throw error;
-  rows=data||[]; fail='';
+  row=(data&&data[0])||null;
+  fail=''; note='';
  }catch(e){
-  const m=(e&&(e.code||'')+' '+(e&&e.message||''))||'';
-  rows=[];
+  const m=((e&&e.code)||'')+' '+((e&&e.message)||'');
+  row=null;
   if(/42P01|PGRST205|does not exist|schema cache/i.test(m))noTable=true;
-  else fail='Couldn’t load live bins. Check your connection.';
+  else fail='Couldn’t load the sensor. Check your connection.';
  }finally{loading=false;paint()}
+ if(row){
+  const z=stateOf(row,th()).k;
+  if(zone&&z==='full'&&zone!=='full'){toast('Trash can is full — time to empty it')}
+  zone=z;
+ }
 }
 async function calibrate(id,on){
  try{
   const {error}=await sb.rpc('bin_sensor_calibrate',{p_id:id,p_on:on});
   if(error)throw error;
   SFX.ok();
-  if(on){note='Hold the sensor at the top of the empty can. The next reading (about 3 s) sets the bin height.';setTimeout(()=>{note='';paint()},9000)}
-  else note='';
   await load();
  }catch(e){
   const m=(e&&e.message)||'';
   SFX.bad();
-  fail(/not_allowed|42501/.test(m)?'Only the admin account can calibrate a bin.':'Couldn’t change calibration. Check your connection.');
+  fail(/not_allowed|42501/.test(m)?'Only the admin account can calibrate.':'Couldn’t change calibration. Check your connection.');
   paint();setTimeout(()=>{fail='';paint()},6000);
  }
 }
