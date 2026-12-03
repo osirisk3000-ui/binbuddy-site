@@ -101,3 +101,12 @@ Run `schema_patch_8.sql` after patches 1–7. This changes the check-in RPC so a
 The browser's location is not tamper-proof. This is a deterrent against casual remote scans, not a guarantee against deliberate GPS spoofing or copied QR images. Existing QR tokens are retained. NFC writing/tapping is no longer used by the v19 website.
 
 Student ID login and barcode scanning have been removed from the website UI. The old database fields are retained to avoid destructive migration of existing data.
+
+## v21: live fullness sensors
+1. Run `supabase/schema_patch_9.sql` once in the SQL Editor (after patch 8).
+2. In the app (admin mode on): Bin map > tap a bin > **Add fullness sensor** > Device tab > **Add sensor to this bin**. Copy the 64-character device key (shown once; only its hash is stored).
+3. Flash `firmware/binbuddy_sensor/binbuddy_sensor.ino` onto the ESP32 (see `firmware/README.md` for wiring and settings). It posts the measured distance every 30 seconds to the `sensor_report` function. No Edge Function or server is needed.
+4. **Calibrate** tab: empty the can and tap **Set as EMPTY now** (and optionally **Set as FULL now** at the full line). Calibration re-scales every reading, including the history graph, immediately. Use it whenever a sensor moves to a different height can.
+5. **Levels** tab: drag the markers on the virtual can for Empty / Getting full / Full (defaults 15 / 60 / 85 %). "Use these levels for every sensor" applies them everywhere.
+6. Everyone signed in sees Fullness mode (map pins coloured by level with the percentage, a list you can filter by Needs emptying / Getting full / Normal / Empty / Offline and sort by fullest, emptiest, nearest, recently updated, name). Only the admin sees the Calibrate / Levels / Device tools. A sensor with no reading for 15 minutes shows as Offline.
+Limits: readings are distance only (a bin with a tall pile of loose trash or a tilted can can read oddly); history keeps 14 days; the app refreshes every 10 seconds while the map is open; there are no push alerts yet.

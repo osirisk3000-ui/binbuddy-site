@@ -55,7 +55,8 @@
    <div class="chips"><div class="chip"><span>Points</span><b id="rPts"></b></div><div class="chip"><span>Material</span><b id="rMat"></b></div><div class="chip"><span>Goes in</span><b id="rBin"></b></div></div>
    <div class="fact"><div id="rFi"></div><span id="rFact"></span></div><button class="btn sun" id="addBin">Add to bin</button></div></div></div></div>
 
- <div class="view" id="v-map"><h2>Bin map</h2><div class="map-count" id="mapCount" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><b id="mapCountN">–</b><span>cans on campus</span></div>
+ <div class="view" id="v-map"><h2>Bin map</h2><div class="seg" id="mapMode" role="group" aria-label="Map mode" style="margin-bottom:12px"><button class="on" data-m="bins" aria-pressed="true">Bins</button><button data-m="fill" aria-pressed="false">Fullness</button></div>
+<div class="map-count" id="mapCount" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><b id="mapCountN">–</b><span>cans on campus</span></div>
 <div class="map-controls"><div class="filterbar"><label for="binFilter">Show</label><select id="binFilter" aria-label="Filter bins"><option>All</option><option>Recycling</option><option>Compost</option><option>Trash</option></select></div><div class="filterbar"><label for="mapStyle">Map theme</label><select id="mapStyle" aria-label="Map theme"><option value="auto">Auto</option><option value="liberty">Liberty</option><option value="bright">Bright</option><option value="positron">Light</option><option value="dark">Dark</option><option value="fiord">Fiord</option></select></div></div>
 <div class="bento"><div>
 <div class="srch"><input type="text" enterkeyhint="search" id="srQ" placeholder="Search campus or nearby" aria-label="Search the map" maxlength="80" autocomplete="off"><button class="btn sm" id="srGo">Search</button><button class="btn out sm" id="srClear" hidden aria-label="Clear search">✕</button></div><div class="srres" id="srRes" hidden></div>
@@ -69,6 +70,7 @@
 <div class="placebar" id="placeBar" hidden><p id="placeTxt">Drag the map so the pin sits on the bin.</p><div class="stack two"><button class="btn sun sm" id="placeOk" style="width:100%">Place pin here</button><button class="btn out sm" id="placeNo" style="width:100%">Cancel</button></div></div></div>
 <button class="btn sun" id="nearBtn" style="margin-top:12px">Walk to the nearest bin</button>
 <p class="msg" id="mapMsg" role="status"></p></div>
+<div class="card fillpanel" id="fillPanel" hidden></div>
 <details class="card bin-list"><summary>View all bins <span id="binListN"></span></summary><div id="binList"></div></details></div></div>
 
 <div class="view" id="v-play"><h2>Play</h2><div class="seg" id="playSeg"><button class="on" data-p="lb">Leaderboard</button><button data-p="ch">Challenges</button></div><div id="playBody"></div></div>
@@ -115,6 +117,7 @@
 <div class="modal" id="mQr" role="dialog" aria-modal="true"><div class="sheet"><h3>Scan the QR code on the bin</h3><div class="qrcam"><video id="qrVid" playsinline muted></video><div class="qrframe"></div></div><p class="msg" id="qrMsg" role="status" style="text-align:center"></p><button class="btn out" id="qrCancel">Cancel</button></div></div>
 <div class="modal" id="mQrShow" role="dialog" aria-modal="true"><div class="sheet" style="text-align:center"><h3>QR code for this bin</h3><div id="qsBox" class="qsbox"></div><p class="msg" id="qsCap"></p><p class="msg">Print this unique code and attach it to the matching bin. QR + nearby location checks help discourage remote scans.</p><div class="stack two"><button class="btn sun" id="qsPrint" style="width:100%">Print</button><button class="btn out" data-close style="width:100%">Close</button></div></div></div>
 <div id="qrPrint" aria-hidden="true"></div>
+<div class="modal" id="mSensor" role="dialog" aria-modal="true"><div class="sheet admin-sheet"><div class="admin-head"><h3 id="snT">Fullness sensor</h3><button class="x2" data-close aria-label="Close">✕</button></div><div id="snBody"></div></div></div>
 <div class="modal" id="mQrAdmin" role="dialog" aria-modal="true"><div class="sheet"><h3>QR codes for this bin</h3><div id="ntBody"></div><button class="btn out" data-close style="margin-top:12px">Close</button></div></div>
 <div class="modal" id="mName" role="dialog" aria-modal="true"><div class="sheet"><h3>Pick a username</h3><p class="msg">This is the name on the leaderboard. You can change it later in Profile.</p>
  <label class="msg" for="nmIn">Username (3–20 letters or numbers)</label><input type="text" id="nmIn" maxlength="20" autocomplete="nickname">
@@ -131,5 +134,5 @@
  <p class="msg">This only happens the first time. The AI model downloads once (about 90 MB), then scanning is instant and works offline. Please keep this page open.</p>
  <div class="bar"><i id="bootBar"></i></div><p class="msg" id="bootTxt">Starting…</p></div></div>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="js/config.js"></script><script defer src="js/app.js"></script><script defer src="js/map.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="js/qr.js"></script><script defer src="js/motion.js"></script><script defer src="js/ai.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="js/config.js"></script><script defer src="js/app.js"></script><script defer src="js/map.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="js/qr.js"></script><script defer src="js/fill.js"></script><script defer src="js/motion.js"></script><script defer src="js/ai.js"></script>
 </body></html>

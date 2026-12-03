@@ -8,6 +8,7 @@ let W=0,H=0,dpr=1,bins=[],filter='All',sel=null,me=null,watchId=null,isOpen=fals
 const TS=0.005,MAXMPP=5,OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'],ROUTE='https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
 const tiles=new Map(),tq=[];
 const C={lat:0,lng:0,mpp:2,brg:0}; // brg = compass direction that points UP on screen (0 = north up)
+let mode=(store.get('bb3:mapmode')==='fill')?'fill':'bins';
 let blds=[],floors=[],auto=true,heading=null,gpsHdg=null,hl=null,areaF='All',curB=null,curFl=null,pendB=null,lastBrg=null,orientOn=false,loadP=null;
 const mLng=()=>MLAT*Math.cos(C.lat*Math.PI/180);
 const toS=(lat,lng)=>{const dx=(lng-C.lng)*mLng(),dy=(lat-C.lat)*MLAT,t=C.brg*RAD,c=Math.cos(t),s=Math.sin(t);return[W/2+(dx*c-dy*s)/C.mpp,H/2-(dx*s+dy*c)/C.mpp]};
@@ -18,7 +19,8 @@ const readCol=()=>{const s=getComputedStyle(document.documentElement),v=n=>s.get
 function dist(a,b,c,d){const R=6371000,r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.sqrt(x*x+y*y)*R}
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 const inCat=b=>filter==='All'||b.t===filter;
-const vis=()=>areaF==='Inside'?[]:bins.filter(b=>b.area==='outside'&&inCat(b)); // pins on the map (outside bins)
+const fillOn=()=>mode==='fill'&&!!window.BBFill;
+const vis=()=>areaF==='Inside'?[]:bins.filter(b=>b.area==='outside'&&inCat(b)&&(!fillOn()||BBFill.pass(b.id))); // pins on the map (outside bins)
 const visList=()=>bins.filter(b=>inCat(b));
 const showBlds=()=>false;
 const bldName=id=>{const b=blds.find(x=>x.id===id);return b?b.n:'Building'};
@@ -26,7 +28,7 @@ const floorOf=id=>floors.find(f=>f.id===id);
 function kick(){if(!isOpen||raf)return;raf=requestAnimationFrame(loop)}
 const curHdg=()=>heading!=null?heading:gpsHdg;
 function stepAuto(){if(!auto)return false;const h=curHdg();if(h==null)return false;const d=((h-C.brg+540)%360)-180;if(Math.abs(d)<.4){C.brg=h;return false}C.brg=(C.brg+d*.18+360)%360;return true}
-function loop(t){raf=0;if(!isOpen)return;if(anim)anim(t);const mv=stepAuto();syncBase();draw(t);if(anim||me||sel!=null||mv)kick()}
+function loop(t){raf=0;if(!isOpen)return;if(anim)anim(t);const mv=stepAuto();syncBase();draw(t);if(anim||me||sel!=null||mv||(fillOn()&&BBFill.anyFull()))kick()}
 function resize(){const r=wrap.getBoundingClientRect();if(!r.width)return;dpr=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(gl)gl.resize();kick();tilesSoon()}
 new ResizeObserver(resize).observe(wrap);
 /* ---- base map: MapLibre + OpenFreeMap, kept in lockstep with our canvas camera ---- */
@@ -51,7 +53,7 @@ function syncBase(){if(!hasView)return;if(!gl){initBase();return}
 function pinShape(x,y,color,s,letter){g.save();g.translate(x,y);g.scale(s,s);g.shadowColor='rgba(0,0,0,.3)';g.shadowBlur=8;g.shadowOffsetY=3;
  g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-5,-9,-15,-14,-15,-25);g.arc(0,-25,15,Math.PI,0);g.bezierCurveTo(15,-14,5,-9,0,0);g.closePath();g.fillStyle=color;g.fill();
  g.shadowColor='transparent';g.lineWidth=3;g.strokeStyle='#fff';g.stroke();
- g.fillStyle='#fff';g.beginPath();g.arc(0,-25,8.5,0,7);g.fill();g.fillStyle=color;g.font='800 12px Poppins,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(letter,0,-24.5);g.restore()}
+ g.fillStyle='#fff';g.beginPath();g.arc(0,-25,8.5,0,7);g.fill();g.fillStyle=color;g.font=(String(letter).length>2?'800 9px':'800 12px')+' Poppins,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(letter,0,-24.5);g.restore()}
 const SPEC={motorway:14,trunk:12,primary:11,secondary:9,tertiary:8,unclassified:6,residential:6,living_street:5,service:4,pedestrian:4,track:3,cycleway:2.5,footway:2,path:2,steps:2};
 const THIN={footway:1,path:1,steps:1,cycleway:1,track:1};
 function visibleTiles(){if(!hasView||!W||C.mpp>MAXMPP)return[];const cs=[toG(0,0),toG(W,0),toG(0,H),toG(W,H)],ln=cs.map(c=>c.lng),la=cs.map(c=>c.lat),i0=Math.floor(Math.min(...ln)/TS),i1=Math.floor(Math.max(...ln)/TS),j0=Math.floor(Math.min(...la)/TS),j1=Math.floor(Math.max(...la)/TS);if((i1-i0+1)*(j1-j0+1)>16)return[];const o=[];for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)o.push([i,j]);return o}
@@ -100,8 +102,11 @@ function draw(t){t=t||0;g.setTransform(dpr,0,0,dpr,0,0);if(gl)g.clearRect(0,0,W,
  if(found){const[fx,fy]=toS(found.lat,found.lng);pinShape(fx,fy,'#6d4aff',1,'•')}
  if(showBlds())for(const b of blds){const[x,y]=toS(b.lat,b.lng);if(x>-30&&x<W+30&&y>-30&&y<H+30)bldIcon(b,x,y)}
  const L=vis().map(b=>({b,p:toS(b.lat,b.lng)})).filter(o=>o.p[0]>-30&&o.p[0]<W+30&&o.p[1]>-10&&o.p[1]<H+50).sort((a,c)=>a.p[1]-c.p[1]);
- let top=null;for(const o of L){if(o.b.id===sel){top=o;continue}pinShape(o.p[0],o.p[1],BINCOL[o.b.t],1,LET[o.b.t])}
- if(top){const[x,y]=top.p,p=(t/900)%1;g.strokeStyle='rgba(23,165,116,'+(.55*(1-p)).toFixed(2)+')';g.lineWidth=3;g.beginPath();g.ellipse(x,y,6+p*16,3+p*8,0,0,7);g.stroke();pinShape(x,y,BINCOL[top.b.t],1.3,LET[top.b.t])}
+ const pc=b=>fillOn()?BBFill.pinColor(b.id):BINCOL[b.t],pl=b=>fillOn()?BBFill.pinLabel(b.id):LET[b.t];
+ let top=null;for(const o of L){if(o.b.id===sel){top=o;continue}
+  if(fillOn()&&BBFill.isFull(o.b.id)){const q=((t/1100)+o.b.id*.17)%1;g.strokeStyle='rgba(239,68,68,'+(.6*(1-q)).toFixed(2)+')';g.lineWidth=3;g.beginPath();g.ellipse(o.p[0],o.p[1],6+q*18,3+q*9,0,0,7);g.stroke()}
+  pinShape(o.p[0],o.p[1],pc(o.b),1,pl(o.b))}
+ if(top){const[x,y]=top.p,p=(t/900)%1;g.strokeStyle='rgba(23,165,116,'+(.55*(1-p)).toFixed(2)+')';g.lineWidth=3;g.beginPath();g.ellipse(x,y,6+p*16,3+p*8,0,0,7);g.stroke();pinShape(x,y,pc(top.b),1.3,pl(top.b))}
 }
 /* ---- camera moves ---- */
 function jump(lat,lng,mpp){C.lat=lat;C.lng=lng;C.mpp=clampZ(mpp||C.mpp);hasView=true;$('mapHint').hidden=true;kick();tilesSoon()}
@@ -190,8 +195,9 @@ function renderInfo(){const b=bins.find(x=>x.id===sel);
  if(r&&r.loading)act='<p class="msg" style="margin-top:8px">Finding a walking route…</p>';
  else if(r)act=`<p style="margin-top:8px;font-weight:600">🚶 ${fmt(r.dist)} · about ${Math.max(1,Math.round(r.dist/80))} min walk</p>${r.pts?'':'<p class="msg">Couldn’t load the route. Showing a straight line.</p>'}<div class="stack two" style="margin-top:8px"><a class="btn sm sun" href="${mapsUrl(b)}" target="_blank" rel="noopener">Open in Maps</a><button class="btn out sm" id="miClear" style="width:100%">Clear route</button></div>`;
  else act='<button class="btn sm" id="miWalk" style="margin-top:10px;width:100%">Walk there</button>';
- $('mapInfo').innerHTML=`<div class="mi"><div style="width:40px;flex:none">${binSvgSmall(BINCOL[b.t])}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small class="msg">${b.t} · <span class="tagio out">Outside · always open</span>${d?' · '+d:''}</small></div><button class="x" id="miX" aria-label="Close">✕</button></div>${act}${canAdmin()?`<button class="btn out sm" data-qr-admin="${b.id}" style="margin-top:8px;width:100%">QR codes</button>`:''}${canDelete(b)?'<button class="btn out sm" id="miDel" style="margin-top:8px;width:100%">Delete this bin</button>':''}`;
- $('mapInfo').hidden=false;$('miX').onclick=deselect;const w=$('miWalk');if(w)w.onclick=()=>walkTo(b);const c=$('miClear');if(c)c.onclick=()=>{route=null;renderInfo();kick()};const del=$('miDel');if(del)del.onclick=()=>removeBin(b)}
+ $('mapInfo').innerHTML=`<div class="mi"><div style="width:40px;flex:none">${binSvgSmall(BINCOL[b.t])}</div><div class="grow"><b>${esc(b.n)}</b>${b.mine?' <span class="tag">YOURS</span>':''}<br><small class="msg">${b.t} · <span class="tagio out">Outside · always open</span>${d?' · '+d:''}</small></div><button class="x" id="miX" aria-label="Close">✕</button></div>${window.BBFill?BBFill.infoHtml(b):''}${act}${canAdmin()?`<button class="btn out sm" data-qr-admin="${b.id}" style="margin-top:8px;width:100%">QR codes</button>`:''}${canDelete(b)?'<button class="btn out sm" id="miDel" style="margin-top:8px;width:100%">Delete this bin</button>':''}`;
+ $('mapInfo').hidden=false;if(window.BBFill)BBFill.bindInfo(b);$('miX').onclick=deselect;const w=$('miWalk');if(w)w.onclick=()=>walkTo(b);const c=$('miClear');if(c)c.onclick=()=>{route=null;renderInfo();kick()};const del=$('miDel');if(del)del.onclick=()=>removeBin(b)}
+function renderInfoSoft(){const el=$('mapInfo');if(el.hidden||placing)return;renderInfo()}
 function select(id,focus){const b=bins.find(x=>x.id===id);if(!b)return;if(b.area==='inside'){deselect();openBuilding(b.bid,b.fid);return}hl=null;pendB=null;sel=id;if(route&&route.bin.id!==id)route=null;renderInfo();
  if(focus){fly(b.lat,b.lng,Math.min(C.mpp,.8))}else{const[x,y]=toS(b.lat,b.lng);if(x<30||x>W-30||y<60||y>H-170)fly(b.lat,b.lng,C.mpp,350)}kick()}
 async function walkTo(b){if(!me){const m=await locate(false);if(!m)return}
@@ -302,7 +308,7 @@ $('mapAuto').onclick=()=>{
  if(auto){setAuto(false);const a=C.brg>180?C.brg-360:C.brg,t0=performance.now(),d=300;anim=t=>{const k=Math.min(1,((t||performance.now())-t0)/d);C.brg=((a*Math.pow(1-k,3)%360)+360)%360;if(k>=1){C.brg=0;anim=null}};kick();return} // already following you: snap north-up
  requestCompass();setAuto(true);setTimeout(()=>{if(auto&&curHdg()==null)msg('This device didn’t give us a compass reading. Walk a few steps (we’ll use your direction of travel) or rotate with two fingers.');else if(auto)msg('')},2000)};
 /* ---- permissions ---- */
-function refreshPerms(){const a=canAdd();$('addBtns').hidden=!a||placing;renderList();renderInfo();if($('mBld').classList.contains('on'))renderBld()}
+function refreshPerms(){const a=canAdd();$('addBtns').hidden=!a||placing||mode==='fill';renderList();renderInfo();if($('mBld').classList.contains('on'))renderBld()}
 /* ---- buildings and floors ---- */
 const bFloors=id=>floors.filter(f=>f.b===id).slice().sort((a,c)=>a.lv-c.lv||a.id-c.id);
 function floorLevel(label,id){const t=label.trim(),n=parseInt(t,10);if(/^-?\d+$/.test(t))return n;if(/^(b|basement|lower|lg|ll)/i.test(t))return -1;if(/^(g|ground|lobby)/i.test(t))return 0;const fl=bFloors(id);return fl.length?Math.max(...fl.map(f=>f.lv))+1:1}
@@ -347,8 +353,16 @@ const filterEl=$('binFilter');if(filterEl)filterEl.onchange=()=>{filter=filterEl
  const styleEl=$('mapStyle');if(styleEl){styleEl.value=pick;styleEl.onchange=()=>{pick=styleEl.value;glStyle='';syncBase();kick()}}
 new MutationObserver(()=>{readCol();kick()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCol();kick()});
-function open(){isOpen=true;readCol();resize();if(me)startWatch();$('mapHint').hidden=hasView;requestCompass();setAuto(auto);refreshPerms();loadBins();syncBase();kick();tilesSoon()}
-function close(){isOpen=false;stopWatch();if(raf){cancelAnimationFrame(raf);raf=0}if(placing)stopPlacing()}
+/* ---- Bins / Fullness mode ---- */
+function setMode(m,fit){mode=m==='fill'?'fill':'bins';store.set('bb3:mapmode',mode);
+ document.querySelectorAll('#mapMode button').forEach(b=>{const on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+ const f=mode==='fill';$('fillPanel').hidden=!f;const d=document.querySelector('details.bin-list');if(d)d.hidden=f;$('mapCount').hidden=f;$('nearBtn').hidden=f;refreshPerms();
+ if(sel!=null&&!vis().some(x=>x.id===sel))deselect();
+ if(f&&window.BBFill){BBFill.renderPanel();if(fit&&hasView){const pts=vis().map(b=>[b.lat,b.lng]);if(pts.length)fitPts(pts.concat(me?[[me.lat,me.lng]]:[]))}}
+ renderInfo();kick()}
+document.querySelectorAll('#mapMode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m,true));
+function open(){isOpen=true;if(window.BBFill)BBFill.start();setMode(mode,false);readCol();resize();if(me)startWatch();$('mapHint').hidden=hasView;requestCompass();setAuto(auto);refreshPerms();loadBins();syncBase();kick();tilesSoon()}
+function close(){isOpen=false;if(window.BBFill)BBFill.stop();stopWatch();if(raf){cancelAnimationFrame(raf);raf=0}if(placing)stopPlacing()}
 readCol();
 setTimeout(()=>{if(typeof S!=='undefined'&&S&&S.uid)loadBins()},0); // signed in before this file loaded: fetch the counts now
-return{open,close,load:()=>loadBins(),refreshPerms,refreshList:()=>renderList()}})();
+return{open,close,load:()=>loadBins(),refreshPerms,refreshList:()=>renderList(),select:(id,f)=>select(id,f),bins:()=>bins,me:()=>me,dist,refreshFill:()=>{if(sel!=null&&!vis().some(x=>x.id===sel))deselect();else if(sel!=null)renderInfoSoft();kick()}}})();
