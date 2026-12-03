@@ -408,3 +408,7 @@ select:focus{border-color:var(--pri2);outline:none}
 .mk b{color:var(--ink);font-family:Fredoka,Poppins,sans-serif;font-weight:600}
 .mk input{grid-column:1/-1;width:100%;height:20px;margin:0;accent-color:var(--pri);background:transparent;cursor:pointer}
 .mk.k-empty input{accent-color:#17a574}.mk.k-warn input{accent-color:#ffc533}.mk.k-full input{accent-color:#e5484d}
+/* v23: Map / Fullness tabs in the Bins view */
+#mapSeg{margin:0 0 12px}
+#v-map[data-tab=full] .map-count,#v-map[data-tab=full] .map-controls,#v-map[data-tab=full] .bento,#v-map[data-tab=full] .bin-list,#v-map[data-tab=full] #nearBtn,#v-map[data-tab=full] #mapMsg{display:none}
+#v-map[data-tab=map] #liveBins{display:none}

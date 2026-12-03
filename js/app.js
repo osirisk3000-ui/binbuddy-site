@@ -56,7 +56,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeAll();dismissF
 function closeAll(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'));if(typeof stopCam==='function')stopCam()}
 const order=['home','map','scan','play','me'];let curV='home';
 function movePill(btn,first){const p=$('pill'),l=btn.offsetLeft,w=btn.offsetWidth,ol=+(p.dataset.l||l),ow=+(p.dataset.w||w);p.style.transition=first?'none':'';const nl=Math.min(l,ol),nr=Math.max(l+w,ol+ow);p.style.transform=`translateX(${nl}px)`;p.style.width=(nr-nl)+'px';setTimeout(()=>{p.style.transform=`translateX(${l}px)`;p.style.width=w+'px'},first?0:150);p.dataset.l=l;p.dataset.w=w}
-function show(v,first){document.documentElement.style.setProperty('--dir',order.indexOf(v)>=order.indexOf(curV)?1:-1);if(v!=='scan'){camReset();$('res').style.display='none';cur=null}curV=v;if(window.BBMap){if(v==='map')BBMap.open();else BBMap.close()}if(v==='play'&&!first)setPlay('lb');
+function show(v,first){document.documentElement.style.setProperty('--dir',order.indexOf(v)>=order.indexOf(curV)?1:-1);if(v!=='scan'){camReset();$('res').style.display='none';cur=null}curV=v;if(window.BBMap){const mt=$('v-map').dataset.tab;if(v==='map'&&mt!=='full')BBMap.open();else BBMap.close()}if(v==='play'&&!first)setPlay('lb');
   document.querySelectorAll('#app .view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===v;b.setAttribute('aria-current',on);if(on)movePill(b,first)});if(!first)SFX.nav();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));

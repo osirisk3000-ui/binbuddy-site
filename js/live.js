@@ -146,6 +146,14 @@ async function calibrate(id,on){
   paint();setTimeout(()=>{fail='';paint()},6000);
  }
 }
+/* ---------- Map / Fullness tabs ---------- */
+const view=document.getElementById('v-map');
+document.querySelectorAll('#mapSeg button').forEach(b=>b.addEventListener('click',()=>{
+ view.dataset.tab=b.dataset.t;
+ document.querySelectorAll('#mapSeg button').forEach(x=>x.classList.toggle('on',x===b));
+ if(window.BBMap){b.dataset.t==='map'?BBMap.open():BBMap.close()}
+ if(b.dataset.t==='full')load();
+}));
 const visible=()=>{const v=document.getElementById('v-map');return !!v&&v.classList.contains('on')&&!document.hidden};
 setInterval(()=>{if(visible())load()},POLL_MS);
 document.querySelectorAll('nav button[data-v=map],[data-go=map]').forEach(b=>b.addEventListener('click',()=>setTimeout(load,80)));
