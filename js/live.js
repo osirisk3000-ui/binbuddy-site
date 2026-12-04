@@ -4,7 +4,8 @@
    trash can, with three thresholds you can set (empty / getting full / full) and a
    Calibrate button that teaches the sensor the height of the empty can. */
 window.BBLive=(()=>{
-const POLL_MS=2500, STALE_MS=20000, TH_KEY='bb3:live:th';
+const POLL_MS=500, STALE_MS=5000, TH_KEY='bb3:live:th';   // sensor reports every 500 ms
+const LOCAL_MS=250;                                     // direct LAN poll (see below)
 const CAN_TOP=56, CAN_BOTTOM=164, CAN_H=CAN_BOTTOM-CAN_TOP;   // svg interior, in svg units
 const DEF={empty:20,warn:60,full:85};
 const C={empty:'#17a574',filling:'#22d3ee',warn:'#ffc533',full:'#e5484d',off:'#5b6573',cal:'#3b82f6'};
@@ -30,6 +31,53 @@ function th(){
  }catch(e){return{...DEF}}
 }
 const saveTh=t=>{try{localStorage.setItem(TH_KEY,JSON.stringify(t))}catch(e){}};
+
+/* ---------- direct LAN link (optional, much faster) ----------
+   The sensor also answers on your network at http://binbuddy.local/live with
+   CORS open: {"cm":37.4,"ok":true}. When that responds, its reading is folded
+   into the row a few times a second and Supabase is left to carry only the
+   name, the calibrated bin height and the Calibrate button.
+   Set BB_CONFIG.local (js/config.js) to the sensor's IP if .local doesn't resolve.
+   A page served over https can't call http:// on the LAN (mixed content), so this
+   path needs the app opened at http://localhost or from a file. */
+const LOCAL_FRESH_MS=2000;
+let localBase='', localCm=null, localT=0, probing=false, probedAt=0, holdPaint=0;
+const freshCm=()=>localCm!=null&&Date.now()-localT<LOCAL_FRESH_MS?localCm:null;
+function pctOf(cm){
+ if(cm==null||!row||row.empty_cm==null)return null;
+ return clamp(Math.round(((row.empty_cm-cm)/row.empty_cm)*100),0,100);
+}
+async function getJSON(url,ms){
+ const c=new AbortController(), timer=setTimeout(()=>c.abort(),ms);
+ try{const r=await fetch(url,{cache:'no-store',signal:c.signal});return r.ok?await r.json():null}
+ catch(e){return null}
+ finally{clearTimeout(timer)}
+}
+function localBases(){
+ const u=(typeof BB_CONFIG!=='undefined'&&BB_CONFIG&&BB_CONFIG.local)?String(BB_CONFIG.local).replace(/\/+$/,''):'';
+ return u?[u,'http://binbuddy.local']:['http://binbuddy.local'];
+}
+async function probeLocal(){
+ if(localBase||probing||!box())return;
+ probing=true;
+ try{
+  for(const b of localBases()){
+   const j=await getJSON(b+'/live',2000);
+   if(j&&typeof j.cm==='number'){localBase=b;probedAt=Date.now();pollLocal();return}
+  }
+ }finally{probing=false;probedAt=Date.now()}
+}
+async function pollLocal(){
+ if(!localBase)return;
+ const j=await getJSON(localBase+'/live',2000);
+ if(!j||typeof j.cm!=='number'){localBase='';localCm=null;return}   // gone: back to the cloud
+ localCm=j.cm>=0?j.cm:null; localT=Date.now();
+ const el=box();
+ if(!row||!el||Date.now()<holdPaint)return;   // don't rebuild while a control is in use
+ row={...row,distance_cm:localCm,fill_pct:pctOf(localCm),updated_at:new Date().toISOString()};
+ paint();
+}
+document.addEventListener('pointerdown',e=>{const b=box();if(b&&e.target&&b.contains(e.target))holdPaint=Date.now()+800},true);
 
 /* ---------- state ---------- */
 function stateOf(r,t){
@@ -79,7 +127,7 @@ function paint(){
  }
  const t=th(), s=stateOf(row,t), pct=row.fill_pct==null?0:clamp(row.fill_pct,0,100);
  const depth=(row.empty_cm!=null&&row.distance_cm!=null)?Math.max(0,Math.round(row.empty_cm-row.distance_cm)):null;
- const info=row.calibrating?'Waiting for the next reading (about 3 s)…'
+ const info=row.calibrating?'Waiting for the next reading (about half a second)…'
   :row.fill_pct==null?'Tap Calibrate with the can empty.'
   :`${depth!=null?depth+' cm of trash · ':''}${row.empty_cm!=null?Math.round(row.empty_cm)+' cm bin · ':''}${ago(row.updated_at)}`;
  el.hidden=false;
@@ -120,6 +168,7 @@ async function load(){
    .order('name');
   if(error)throw error;
   row=(data&&data[0])||null;
+  if(row&&freshCm()!=null)row={...row,distance_cm:freshCm(),fill_pct:pctOf(freshCm())};
   fail=''; note='';
  }catch(e){
   const m=((e&&e.code)||'')+' '+((e&&e.message)||'');
@@ -156,6 +205,11 @@ document.querySelectorAll('#mapSeg button').forEach(b=>b.addEventListener('click
 }));
 const visible=()=>{const v=document.getElementById('v-map');return !!v&&v.classList.contains('on')&&!document.hidden};
 setInterval(()=>{if(visible())load()},POLL_MS);
+setInterval(()=>{
+ if(!visible())return;
+ if(localBase)return pollLocal();
+ if(Date.now()-probedAt>8000)probeLocal();
+},LOCAL_MS);
 document.querySelectorAll('nav button[data-v=map],[data-go=map]').forEach(b=>b.addEventListener('click',()=>setTimeout(load,80)));
 return{load,refresh:load};
 })();
