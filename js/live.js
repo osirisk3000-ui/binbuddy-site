@@ -42,6 +42,7 @@ const saveTh=t=>{try{localStorage.setItem(TH_KEY,JSON.stringify(t))}catch(e){}};
    path needs the app opened at http://localhost or from a file. */
 const LOCAL_FRESH_MS=2000;
 let localBase='', localCm=null, localT=0, probing=false, probedAt=0, holdPaint=0;
+let polling=false, localFails=0;
 
 /* ---------- sensor device controls (light, buzzer) ----------
    These talk to the ESP32 itself: /light, /beep, /search, /tunes (see the sketch).
@@ -49,6 +50,29 @@ let localBase='', localCm=null, localT=0, probing=false, probedAt=0, holdPaint=0
    The chosen sounds are also kept in this browser, so they survive a wiped chip. */
 const TUNE_KEY='bb3:dev:tunes';
 const DEV={s:['Off','Sonar','Heartbeat','Rising'],c:['Off','Victory','Ding','Trill'],p:['Sonar','Reply','Sweep','Victory']};
+/* The sensor's own http:// address, for networks where binbuddy.local doesn't
+   resolve. Kept in this browser only. */
+const ADDR_KEY='bb3:dev:addr';
+const SECURE=location.protocol==='https:';   // an https page can't talk to http:// on the LAN
+let addrDraft=null, addrErr='';
+function savedAddr(){try{return localStorage.getItem(ADDR_KEY)||''}catch(e){return''}}
+function normAddr(v){
+ let s=String(v||'').trim();
+ if(!s)return'';
+ if(!/^https?:\/\//i.test(s))s='http://'+s;
+ if(/^https:/i.test(s)||!/^http:\/\/[^\s/]+/i.test(s))return'';   // the sensor only speaks http
+ return s.replace(/\/+$/,'');
+}
+async function connectAddr(v){
+ try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}   // release the paint hold
+ const a=normAddr(v);
+ if(!a){addrErr='Use an address like http://192.168.1.50';paint();return}
+ addrErr='';addrDraft=a;
+ const j=await getJSON(a+'/live',2500);
+ if(!j||typeof j.cm!=='number'){addrErr='No answer from '+a+' — copy the ip from the sensor’s serial monitor.';paint();return}
+ try{localStorage.setItem(ADDR_KEY,a)}catch(e){}
+ localBase=a;probedAt=Date.now();addrDraft=null;addrErr='';pollLocal();
+}
 let dev={light:0,beep:0,s:1,c:1,p:1,up:0}, emptySentAt=0, prefsPushed=false;
 function devPrefs(){
  try{
@@ -85,22 +109,31 @@ async function getJSON(url,ms){
 }
 function localBases(){
  const u=(typeof BB_CONFIG!=='undefined'&&BB_CONFIG&&BB_CONFIG.local)?String(BB_CONFIG.local).replace(/\/+$/,''):'';
- return u?[u,'http://binbuddy.local']:['http://binbuddy.local'];
+ const out=[];
+ for(const b of [savedAddr(),u,'http://binbuddy.local']){const n=normAddr(b);if(n&&!out.includes(n))out.push(n)}
+ return out;
 }
 async function probeLocal(){
  if(localBase||probing||!box())return;
  probing=true;
  try{
   for(const b of localBases()){
-   const j=await getJSON(b+'/live',2000);
+   const j=await getJSON(b+'/live',5000);   // first contact can be slow (mDNS + a busy sensor)
    if(j&&typeof j.cm==='number'){localBase=b;probedAt=Date.now();pollLocal();return}
   }
  }finally{probing=false;probedAt=Date.now()}
 }
 async function pollLocal(){
- if(!localBase)return;
- const j=await getJSON(localBase+'/live',2000);
- if(!j||typeof j.cm!=='number'){localBase='';localCm=null;return}   // gone: back to the cloud
+ if(!localBase||polling)return;   // one request in flight: the sensor handles them one at a time
+ polling=true;
+ let j=null;
+ try{j=await getJSON(localBase+'/live',3000)}finally{polling=false}
+ if(!j||typeof j.cm!=='number'){
+  if(++localFails<3)return;                                        // one slow read isn't a dead sensor
+  localFails=0;localBase='';localCm=null;probedAt=Date.now()-5000;  // gone: back to the cloud, look again soon
+  return;
+ }
+ localFails=0;
  localCm=j.cm>=0?j.cm:null; localT=Date.now();
  dev={light:+j.light||0,beep:+j.beep||0,
       s:j.s!=null?+j.s:dev.s,c:j.c!=null?+j.c:dev.c,p:j.p!=null?+j.p:dev.p,up:+j.up||0};
@@ -156,6 +189,7 @@ function can(r,s,pct,t){
 }
 function paint(){
  const el=box(); if(!el)return;
+ if(document.activeElement&&el.contains(document.activeElement)&&document.activeElement.matches('input[type=text]'))return;   // don't wipe the address while it's being typed
  if(!row){
   if(noTable){el.hidden=false;el.innerHTML=`<div class="note bad">Live fullness isn’t set up yet. Run <b>supabase/schema_patch_9.sql</b> in the Supabase SQL editor, then reload.</div>`;return}
   if(fail){el.hidden=false;el.innerHTML=`<div class="note bad">${esc(fail)}</div>`;return}
@@ -194,9 +228,19 @@ function paint(){
  });
  el.querySelector('[data-cal]').onclick=function(){calibrate(+this.dataset.cal,this.dataset.on==='1')};
  const dv=el.querySelector('.dev');
+ if(dv){
+  const ai=dv.querySelector('.dev-addr input');
+  if(ai){
+   ai.addEventListener('input',()=>{addrDraft=ai.value});
+   ai.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connectAddr(ai.value)}});
+   const ab=dv.querySelector('[data-dev="addr"]');
+   if(ab)ab.addEventListener('click',()=>connectAddr(ai.value));
+  }
+ }
  if(dv&&localBase){
   dv.querySelectorAll('[data-dev]').forEach(node=>{
    const k=node.dataset.dev;
+   if(k==='addr')return;
    if(node.tagName==='SELECT'){
     node.addEventListener('change',async()=>{
      dev[k]=clamp(+node.value,0,3); saveDev();
@@ -222,9 +266,16 @@ function paint(){
 function devBlock(){
  const on=!!localBase;
  const opt=(slot,sel)=>DEV[slot].map((n,i)=>`<option value="${i}"${i===sel?' selected':''}>${n}</option>`).join('');
+ const off=on?'':`<p class="msg">${SECURE
+   ?'This page is loaded over <b>https</b>, and a browser won’t let it talk to the sensor’s <b>http://</b> address on your Wi-Fi. Open BinBuddy from a local <b>http://</b> address and these controls light up.'
+   :'The sensor hasn’t answered yet. Check it is on the same Wi-Fi, then paste the address from its serial monitor (the <b>ip 192.168.1.50</b> part).'}</p>
+  ${SECURE?'':`<div class="dev-addr">
+   <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.50" value="${esc(addrDraft!=null?addrDraft:savedAddr())}" aria-label="Sensor address">
+   <button class="btn out sm" data-dev="addr">Connect</button></div>`}
+  ${addrErr?`<p class="msg" style="color:#e5484d">${esc(addrErr)}</p>`:''}`;
  return `<div class="dev">
-  <div class="dev-head"><b>Sensor device</b><small>${on?'Direct Wi-Fi':'Not reachable'}</small></div>
-  ${on?'':'<p class="msg">Turn the sensor on and open this page over <b>http://</b> (not https) to use these controls.</p>'}
+  <div class="dev-head"><b>Sensor device</b><small>${on?'Direct Wi-Fi':(SECURE?'Blocked by https':'Not reachable')}</small></div>
+  ${off}
   <div class="dev-row">
    <button class="btn out sm${dev.light?' on':''}" data-dev="light"${on?'':' disabled'}>${dev.light?'Light on':'Light off'}</button>
    <button class="btn out sm${dev.beep?' on':''}" data-dev="beep"${on?'':' disabled'}>Beep mode ${dev.beep?'on':'off'}</button>
