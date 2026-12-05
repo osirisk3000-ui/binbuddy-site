@@ -73,7 +73,7 @@ async function connectAddr(v){
  try{localStorage.setItem(ADDR_KEY,a)}catch(e){}
  localBase=a;probedAt=Date.now();addrDraft=null;addrErr='';pollLocal();
 }
-let dev={light:0,beep:0,s:1,c:1,p:1,up:0}, emptySentAt=0, prefsPushed=false;
+let dev={light:0,beep:0,f:0,s:1,c:1,p:1,up:0}, emptySentAt=0, prefsPushed=false;
 function devPrefs(){
  try{
   const v=JSON.parse(localStorage.getItem(TUNE_KEY));
@@ -135,7 +135,7 @@ async function pollLocal(){
  }
  localFails=0;
  localCm=j.cm>=0?j.cm:null; localT=Date.now();
- dev={light:+j.light||0,beep:+j.beep||0,
+ dev={light:+j.light||0,beep:+j.beep||0,f:+j.f||0,
       s:j.s!=null?+j.s:dev.s,c:j.c!=null?+j.c:dev.c,p:j.p!=null?+j.p:dev.p,up:+j.up||0};
  if(!prefsPushed&&preDev){                 // first contact: restore this browser's choices
   prefsPushed=true;
@@ -255,7 +255,7 @@ function paint(){
      emptySentAt=Date.now();
      await devCmd('/beep','on='+dev.beep+(row&&row.empty_cm!=null?'&empty='+Math.round(row.empty_cm):''));
     }
-    else if(k==='find'){await devCmd('/search')}
+    else if(k==='find'){dev.f=dev.f?0:1;await devCmd('/search','on='+dev.f)}
     paint();
    });
   });
@@ -279,7 +279,7 @@ function devBlock(){
   <div class="dev-row">
    <button class="btn out sm${dev.light?' on':''}" data-dev="light"${on?'':' disabled'}>${dev.light?'Light on':'Light off'}</button>
    <button class="btn out sm${dev.beep?' on':''}" data-dev="beep"${on?'':' disabled'}>Beep mode ${dev.beep?'on':'off'}</button>
-   <button class="btn out sm" data-dev="find"${on?'':' disabled'}>Find box</button>
+   <button class="btn out sm${dev.f?' on':''}" data-dev="find"${on?'':' disabled'}>${dev.f?'Stop find':'Find box'}</button>
   </div>
   <label class="dev-sel"><span>Searching sound</span><select data-dev="s"${on?'':' disabled'}>${opt('s',dev.s)}</select></label>
   <label class="dev-sel"><span>Connected sound</span><select data-dev="c"${on?'':' disabled'}>${opt('c',dev.c)}</select></label>
