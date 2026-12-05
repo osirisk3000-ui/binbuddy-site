@@ -267,7 +267,7 @@ function devBlock(){
  const on=!!localBase;
  const opt=(slot,sel)=>DEV[slot].map((n,i)=>`<option value="${i}"${i===sel?' selected':''}>${n}</option>`).join('');
  const off=on?'':`<p class="msg">${SECURE
-   ?'This page is loaded over <b>https</b>, and a browser won’t let it talk to the sensor’s <b>http://</b> address on your Wi-Fi. Open BinBuddy from a local <b>http://</b> address and these controls light up.'
+   ?'This page is loaded over <b>https</b>, so the browser won’t let it call the sensor’s <b>http://</b> address on your Wi-Fi. Two ways to use these controls: join the sensor’s own <b>BinBuddy</b> Wi-Fi hotspot and open <b>http://192.168.4.1</b> (no computer needed), or open BinBuddy from a local <b>http://</b> address.'
    :'The sensor hasn’t answered yet. Check it is on the same Wi-Fi, then paste the address from its serial monitor (the <b>ip 192.168.1.50</b> part).'}</p>
   ${SECURE?'':`<div class="dev-addr">
    <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.50" value="${esc(addrDraft!=null?addrDraft:savedAddr())}" aria-label="Sensor address">
