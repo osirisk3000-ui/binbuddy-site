@@ -1,4 +1,4 @@
-/* BinBuddy v22: one trash can, live.
+/* BinBuddy v23: one trash can, live.
    The ESP32 + HC-SR04 posts distance readings to Supabase (bin_sensor_report in
    supabase/schema_patch_9.sql). This panel draws the newest reading as a filling
    trash can, with three thresholds you can set (empty / getting full / full) and a
@@ -33,47 +33,26 @@ function th(){
 const saveTh=t=>{try{localStorage.setItem(TH_KEY,JSON.stringify(t))}catch(e){}};
 
 /* ---------- direct LAN link (optional, much faster) ----------
-   The sensor also answers on your network at http://binbuddy.local/live with
-   CORS open: {"cm":37.4,"ok":true}. When that responds, its reading is folded
-   into the row a few times a second and Supabase is left to carry only the
-   name, the calibrated bin height and the Calibrate button.
+   The sensor also answers on the hotspot at http://192.168.4.1/live (and on your
+   network at http://binbuddy.local/live when home Wi-Fi search is on) with CORS
+   open: {"cm":37.4,"ok":true,...}. When that responds, its reading is folded
+   into the row a few times a second and Supabase is left to carry only the name,
+   the calibrated bin height and the Calibrate button.
    Set BB_CONFIG.local (js/config.js) to the sensor's IP if .local doesn't resolve.
    A page served over https can't call http:// on the LAN (mixed content), so this
-   path needs the app opened at http://localhost or from a file. */
+   path needs the app opened at http://localhost or from a file, or the sensor's own
+   hotspot page. */
 const LOCAL_FRESH_MS=2000;
 let localBase='', localCm=null, localT=0, probing=false, probedAt=0, holdPaint=0;
 let polling=false, localFails=0;
 
 /* ---------- sensor device controls (light, buzzer) ----------
-   These talk to the ESP32 itself: /light, /beep, /search, /tunes (see the sketch).
-   They only work while the direct link is up, i.e. the page opened over http.
-   The chosen sounds are also kept in this browser, so they survive a wiped chip. */
+   These talk to the ESP32 itself: /light, /beep, /wifi, /search, /tunes (see the
+   sketch). They are only in the panel while the direct link is up. The chosen
+   sounds are also kept in this browser, so they survive a wiped chip. */
 const TUNE_KEY='bb3:dev:tunes';
 const DEV={s:['Off','Sonar','Heartbeat','Rising'],c:['Off','Victory','Ding','Trill'],p:['Sonar','Reply','Sweep','Victory']};
-/* The sensor's own http:// address, for networks where binbuddy.local doesn't
-   resolve. Kept in this browser only. */
-const ADDR_KEY='bb3:dev:addr';
-const SECURE=location.protocol==='https:';   // an https page can't talk to http:// on the LAN
-let addrDraft=null, addrErr='';
-function savedAddr(){try{return localStorage.getItem(ADDR_KEY)||''}catch(e){return''}}
-function normAddr(v){
- let s=String(v||'').trim();
- if(!s)return'';
- if(!/^https?:\/\//i.test(s))s='http://'+s;
- if(/^https:/i.test(s)||!/^http:\/\/[^\s/]+/i.test(s))return'';   // the sensor only speaks http
- return s.replace(/\/+$/,'');
-}
-async function connectAddr(v){
- try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}   // release the paint hold
- const a=normAddr(v);
- if(!a){addrErr='Use an address like http://192.168.1.50';paint();return}
- addrErr='';addrDraft=a;
- const j=await getJSON(a+'/live',2500);
- if(!j||typeof j.cm!=='number'){addrErr='No answer from '+a+' — copy the ip from the sensor’s serial monitor.';paint();return}
- try{localStorage.setItem(ADDR_KEY,a)}catch(e){}
- localBase=a;probedAt=Date.now();addrDraft=null;addrErr='';pollLocal();
-}
-let dev={light:0,beep:0,f:0,s:1,c:1,p:1,up:0}, emptySentAt=0, prefsPushed=false;
+let dev={light:0,beep:0,f:0,s:1,c:1,p:1,up:0,b:255,v:60,w:0,lb:1}, emptySentAt=0, prefsPushed=false;
 function devPrefs(){
  try{
   const v=JSON.parse(localStorage.getItem(TUNE_KEY));
@@ -86,10 +65,9 @@ function saveDev(){
 }
 const preDev=devPrefs();
 if(preDev){dev.s=preDev.s;dev.c=preDev.c;dev.p=preDev.p}
-function devUrl(path,q){return localBase?localBase+path+(q?'?'+q:''):''}
 async function devCmd(path,q){
  if(!localBase)return null;
- return getJSON(devUrl(path,q),2500);
+ return getJSON(localBase+path+(q?'?'+q:''),2500);
 }
 function syncEmpty(){   // keep the beeper's bin height current; calibration can change it
  if(!localBase||!row||row.empty_cm==null||Date.now()-emptySentAt<15000)return;
@@ -107,10 +85,17 @@ async function getJSON(url,ms){
  catch(e){return null}
  finally{clearTimeout(timer)}
 }
+function normAddr(v){
+ let s=String(v||'').trim();
+ if(!s)return'';
+ if(!/^https?:\/\//i.test(s))s='http://'+s;
+ if(/^https:/i.test(s)||!/^http:\/\/[^\s/]+/i.test(s))return'';   // the sensor only speaks http
+ return s.replace(/\/+$/,'');
+}
 function localBases(){
  const u=(typeof BB_CONFIG!=='undefined'&&BB_CONFIG&&BB_CONFIG.local)?String(BB_CONFIG.local).replace(/\/+$/,''):'';
  const out=[];
- for(const b of [savedAddr(),u,'http://binbuddy.local']){const n=normAddr(b);if(n&&!out.includes(n))out.push(n)}
+ for(const b of [u,'http://binbuddy.local']){const n=normAddr(b);if(n&&!out.includes(n))out.push(n)}
  return out;
 }
 async function probeLocal(){
@@ -136,7 +121,8 @@ async function pollLocal(){
  localFails=0;
  localCm=j.cm>=0?j.cm:null; localT=Date.now();
  dev={light:+j.light||0,beep:+j.beep||0,f:+j.f||0,
-      s:j.s!=null?+j.s:dev.s,c:j.c!=null?+j.c:dev.c,p:j.p!=null?+j.p:dev.p,up:+j.up||0};
+      s:j.s!=null?+j.s:dev.s,c:j.c!=null?+j.c:dev.c,p:j.p!=null?+j.p:dev.p,up:+j.up||0,
+      b:j.b!=null?+j.b:dev.b,v:j.v!=null?+j.v:dev.v,w:+j.w||0,lb:j.lb!=null?+j.lb:dev.lb};
  if(!prefsPushed&&preDev){                 // first contact: restore this browser's choices
   prefsPushed=true;
   devCmd('/tunes','s='+preDev.s+'&c='+preDev.c+'&p='+preDev.p);
@@ -144,6 +130,8 @@ async function pollLocal(){
  syncEmpty();
  const el=box();
  if(!row||!el||Date.now()<holdPaint)return;   // don't rebuild while a control is in use
+ const ae=document.activeElement;
+ if(ae&&el.contains(ae)&&ae.matches('input,select'))return;
  row={...row,distance_cm:localCm,fill_pct:pctOf(localCm),updated_at:new Date().toISOString()};
  paint();
 }
@@ -173,7 +161,8 @@ function can(r,s,pct,t){
   <defs>
    <clipPath id="tcClip"><path d="M32 56h80l-7 98a11 11 0 0 1-11 10H50a11 11 0 0 1-11-10z"/></clipPath>
    <pattern id="tcTex" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
-    <line x1="0" y1="0" x2="0" y2="14" stroke="#000" stroke-opacity=".12" stroke-width="6"/></pattern>
+    <line x1="0" y1="0" x2="0" y2="14" stroke="#000" stroke-opacity=".12" stroke-width="6"/>
+   </pattern>
   </defs>
   <rect x="62" y="29" width="20" height="12" rx="5" class="tc-lid"/>
   <rect x="26" y="40" width="92" height="16" rx="8" class="tc-lid"/>
@@ -189,7 +178,8 @@ function can(r,s,pct,t){
 }
 function paint(){
  const el=box(); if(!el)return;
- if(document.activeElement&&el.contains(document.activeElement)&&document.activeElement.matches('input[type=text]'))return;   // don't wipe the address while it's being typed
+ const ae=document.activeElement;
+ if(ae&&el.contains(ae)&&ae.matches('input,select'))return;   // don't wipe a slider or picker in use
  if(!row){
   if(noTable){el.hidden=false;el.innerHTML=`<div class="note bad">Live fullness isn’t set up yet. Run <b>supabase/schema_patch_9.sql</b> in the Supabase SQL editor, then reload.</div>`;return}
   if(fail){el.hidden=false;el.innerHTML=`<div class="note bad">${esc(fail)}</div>`;return}
@@ -217,10 +207,10 @@ function paint(){
   <p class="msg" style="text-align:center;margin-top:8px">${row.calibrating?'Calibration waiting: hold the sensor at the top of the empty can.':'Empty the can, hold the sensor at the top of it, then tap Calibrate.'}</p>
   ${devBlock()}
  </div>`;
- el.querySelectorAll('input[type=range]').forEach(inp=>{
+ el.querySelectorAll('input[type=range][data-k]').forEach(inp=>{
   inp.addEventListener('input',()=>{
    const t2=th(); t2[inp.dataset.k]=+inp.value; const nt=fix(t2); saveTh(nt);
-   el.querySelectorAll('input[type=range]').forEach(i=>{i.value=nt[i.dataset.k];i.closest('.mk').querySelector('b').textContent=nt[i.dataset.k]+'%'});
+   el.querySelectorAll('input[type=range][data-k]').forEach(i=>{i.value=nt[i.dataset.k];i.closest('.mk').querySelector('b').textContent=nt[i.dataset.k]+'%'});
    ['empty','warn','full'].forEach((k,i)=>{const l=el.querySelector('.m-'+k);if(l){l.setAttribute('y1',yOf(nt[k]));l.setAttribute('y2',yOf(nt[k]))}});
    el.querySelector('.live-legend').innerHTML=legend(nt);
   });
@@ -229,22 +219,33 @@ function paint(){
  el.querySelector('[data-cal]').onclick=function(){calibrate(+this.dataset.cal,this.dataset.on==='1')};
  const dv=el.querySelector('.dev');
  if(dv){
-  const ai=dv.querySelector('.dev-addr input');
-  if(ai){
-   ai.addEventListener('input',()=>{addrDraft=ai.value});
-   ai.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connectAddr(ai.value)}});
-   const ab=dv.querySelector('[data-dev="addr"]');
-   if(ab)ab.addEventListener('click',()=>connectAddr(ai.value));
-  }
- }
- if(dv&&localBase){
   dv.querySelectorAll('[data-dev]').forEach(node=>{
    const k=node.dataset.dev;
-   if(k==='addr')return;
    if(node.tagName==='SELECT'){
     node.addEventListener('change',async()=>{
      dev[k]=clamp(+node.value,0,3); saveDev();
      await devCmd('/tunes','s='+dev.s+'&c='+dev.c+'&p='+dev.p);
+    });
+    return;
+   }
+   if(node.tagName==='INPUT'){   // LED brightness and buzzer volume
+    node.addEventListener('input',()=>{
+     const v=+node.value;
+     if(k==='bri')dev.b=Math.round(v*2.55); else dev.v=v;
+     const b=node.parentNode.querySelector('b');
+     if(b)b.textContent=v+'%';
+    });
+    node.addEventListener('change',async()=>{
+     if(k==='bri')await devCmd('/light','b='+dev.b);
+     else await devCmd('/beep','vol='+dev.v);
+    });
+    return;
+   }
+   if(k==='wifi'){
+    node.addEventListener('click',async()=>{
+     dev.w=dev.w?0:1;
+     await devCmd('/wifi','on='+dev.w);
+     paint();
     });
     return;
    }
@@ -262,29 +263,28 @@ function paint(){
  }
 }
 
-/* device card: light switch, beeper mode, find-box button, three sound pickers */
+/* device card: light switch, beeper mode, find-box button, brightness, volume,
+   home Wi-Fi search, three sound pickers. Left out entirely when the sensor is not
+   reachable, so the app still shows the fullness gauge without dead buttons. */
 function devBlock(){
- const on=!!localBase;
+ if(!localBase)return '';
+ const bPct=Math.round(dev.b*100/255);
  const opt=(slot,sel)=>DEV[slot].map((n,i)=>`<option value="${i}"${i===sel?' selected':''}>${n}</option>`).join('');
- const off=on?'':`<p class="msg">${SECURE
-   ?'This page is loaded over <b>https</b>, so the browser won’t let it call the sensor’s <b>http://</b> address on your Wi-Fi. Two ways to use these controls: join the sensor’s own <b>BinBuddy</b> Wi-Fi hotspot and open <b>http://192.168.4.1</b> (no computer needed), or open BinBuddy from a local <b>http://</b> address.'
-   :'The sensor hasn’t answered yet. Check it is on the same Wi-Fi, then paste the address from its serial monitor (the <b>ip 192.168.1.50</b> part).'}</p>
-  ${SECURE?'':`<div class="dev-addr">
-   <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.50" value="${esc(addrDraft!=null?addrDraft:savedAddr())}" aria-label="Sensor address">
-   <button class="btn out sm" data-dev="addr">Connect</button></div>`}
-  ${addrErr?`<p class="msg" style="color:#e5484d">${esc(addrErr)}</p>`:''}`;
  return `<div class="dev">
-  <div class="dev-head"><b>Sensor device</b><small>${on?'Direct Wi-Fi':(SECURE?'Blocked by https':'Not reachable')}</small></div>
-  ${off}
+  <div class="dev-head"><b>Sensor device</b><small>Direct Wi-Fi</small></div>
   <div class="dev-row">
-   <button class="btn out sm${dev.light?' on':''}" data-dev="light"${on?'':' disabled'}>${dev.light?'Light on':'Light off'}</button>
-   <button class="btn out sm${dev.beep?' on':''}" data-dev="beep"${on?'':' disabled'}>Beep mode ${dev.beep?'on':'off'}</button>
-   <button class="btn out sm${dev.f?' on':''}" data-dev="find"${on?'':' disabled'}>${dev.f?'Stop find':'Find box'}</button>
+   <button class="btn out sm${dev.light?' on':''}" data-dev="light">${dev.light?'Light on':'Light off'}</button>
+   <button class="btn out sm${dev.beep?' on':''}" data-dev="beep">Beep mode ${dev.beep?'on':'off'}</button>
+   <button class="btn out sm${dev.f?' on':''}" data-dev="find">${dev.f?'Stop find':'Find box'}</button>
   </div>
-  <label class="dev-sel"><span>Searching sound</span><select data-dev="s"${on?'':' disabled'}>${opt('s',dev.s)}</select></label>
-  <label class="dev-sel"><span>Connected sound</span><select data-dev="c"${on?'':' disabled'}>${opt('c',dev.c)}</select></label>
-  <label class="dev-sel"><span>Find-box sound</span><select data-dev="p"${on?'':' disabled'}>${opt('p',dev.p)}</select></label>
-  <p class="msg">Sounds and beep mode are saved on the sensor.</p>
+  <label class="dev-sel"><span>LED brightness <b>${bPct}%</b></span><input type="range" min="0" max="100" step="5" value="${bPct}" data-dev="bri" aria-label="LED brightness"></label>
+  <label class="dev-sel"><span>Buzzer volume <b>${dev.v}%</b></span><input type="range" min="0" max="100" step="5" value="${dev.v}" data-dev="vol" aria-label="Buzzer volume"></label>
+  <button class="btn out sm${dev.w?' on':''}" data-dev="wifi" style="width:100%;margin:2px 0 10px">${dev.w?'Home Wi-Fi search on':'Home Wi-Fi search off'}</button>
+  <p class="msg">With search off the sensor keeps its own BinBuddy hotspot only: no internet, no searching. Turn it on to also post fullness to the app.</p>
+  <label class="dev-sel"><span>Searching sound</span><select data-dev="s">${opt('s',dev.s)}</select></label>
+  <label class="dev-sel"><span>Connected sound</span><select data-dev="c">${opt('c',dev.c)}</select></label>
+  <label class="dev-sel"><span>Find-box sound</span><select data-dev="p">${opt('p',dev.p)}</select></label>
+  <p class="msg">Sounds, brightness, volume and beep mode are saved on the sensor.</p>
  </div>`;
 }
 

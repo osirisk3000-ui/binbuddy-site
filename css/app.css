@@ -423,6 +423,7 @@ select:focus{border-color:var(--pri2);outline:none}
 .dev-sel{display:grid;gap:4px;margin-bottom:8px}
 .dev-sel span{font-size:12px;font-weight:600;color:var(--mute);padding-left:5px}
 .dev-sel select{padding:10px 32px 10px 12px;font-size:14px}
+.dev-sel input[type=range]{grid-column:1/-1;width:100%;height:20px;margin:0;accent-color:var(--pri);background:transparent;cursor:pointer}
 .dev .msg{margin:6px 0 0;font-size:12px}
 .dev-addr{display:flex;gap:8px;align-items:center;margin:0 0 10px}
 .dev-addr input{flex:1 1 auto;min-width:0;margin:0;padding:12px 14px;border-radius:16px;border:2px solid transparent;background:var(--card2);color:var(--ink);font-size:13px}
