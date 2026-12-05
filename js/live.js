@@ -42,6 +42,36 @@ const saveTh=t=>{try{localStorage.setItem(TH_KEY,JSON.stringify(t))}catch(e){}};
    path needs the app opened at http://localhost or from a file. */
 const LOCAL_FRESH_MS=2000;
 let localBase='', localCm=null, localT=0, probing=false, probedAt=0, holdPaint=0;
+
+/* ---------- sensor device controls (light, buzzer) ----------
+   These talk to the ESP32 itself: /light, /beep, /search, /tunes (see the sketch).
+   They only work while the direct link is up, i.e. the page opened over http.
+   The chosen sounds are also kept in this browser, so they survive a wiped chip. */
+const TUNE_KEY='bb3:dev:tunes';
+const DEV={s:['Off','Sonar','Heartbeat','Rising'],c:['Off','Victory','Ding','Trill'],p:['Sonar','Reply','Sweep','Victory']};
+let dev={light:0,beep:0,s:1,c:1,p:1,up:0}, emptySentAt=0, prefsPushed=false;
+function devPrefs(){
+ try{
+  const v=JSON.parse(localStorage.getItem(TUNE_KEY));
+  if(!v)return null;
+  return{s:clamp(+(v.s||0),0,3),c:clamp(+(v.c||0),0,3),p:clamp(+(v.p||0),0,3)};
+ }catch(e){return null}
+}
+function saveDev(){
+ try{localStorage.setItem(TUNE_KEY,JSON.stringify({s:dev.s,c:dev.c,p:dev.p}))}catch(e){}
+}
+const preDev=devPrefs();
+if(preDev){dev.s=preDev.s;dev.c=preDev.c;dev.p=preDev.p}
+function devUrl(path,q){return localBase?localBase+path+(q?'?'+q:''):''}
+async function devCmd(path,q){
+ if(!localBase)return null;
+ return getJSON(devUrl(path,q),2500);
+}
+function syncEmpty(){   // keep the beeper's bin height current; calibration can change it
+ if(!localBase||!row||row.empty_cm==null||Date.now()-emptySentAt<15000)return;
+ emptySentAt=Date.now();
+ devCmd('/beep','on='+(dev.beep?1:0)+'&empty='+Math.round(row.empty_cm));
+}
 const freshCm=()=>localCm!=null&&Date.now()-localT<LOCAL_FRESH_MS?localCm:null;
 function pctOf(cm){
  if(cm==null||!row||row.empty_cm==null)return null;
@@ -72,6 +102,13 @@ async function pollLocal(){
  const j=await getJSON(localBase+'/live',2000);
  if(!j||typeof j.cm!=='number'){localBase='';localCm=null;return}   // gone: back to the cloud
  localCm=j.cm>=0?j.cm:null; localT=Date.now();
+ dev={light:+j.light||0,beep:+j.beep||0,
+      s:j.s!=null?+j.s:dev.s,c:j.c!=null?+j.c:dev.c,p:j.p!=null?+j.p:dev.p,up:+j.up||0};
+ if(!prefsPushed&&preDev){                 // first contact: restore this browser's choices
+  prefsPushed=true;
+  devCmd('/tunes','s='+preDev.s+'&c='+preDev.c+'&p='+preDev.p);
+ }
+ syncEmpty();
  const el=box();
  if(!row||!el||Date.now()<holdPaint)return;   // don't rebuild while a control is in use
  row={...row,distance_cm:localCm,fill_pct:pctOf(localCm),updated_at:new Date().toISOString()};
@@ -144,6 +181,7 @@ function paint(){
   </div>
   <button class="btn sun" data-cal="${row.id}" data-on="${row.calibrating?'0':'1'}">${row.calibrating?'Cancel calibration':'Calibrate'}</button>
   <p class="msg" style="text-align:center;margin-top:8px">${row.calibrating?'Calibration waiting: hold the sensor at the top of the empty can.':'Empty the can, hold the sensor at the top of it, then tap Calibrate.'}</p>
+  ${devBlock()}
  </div>`;
  el.querySelectorAll('input[type=range]').forEach(inp=>{
   inp.addEventListener('input',()=>{
@@ -155,6 +193,48 @@ function paint(){
   inp.addEventListener('change',()=>paint());
  });
  el.querySelector('[data-cal]').onclick=function(){calibrate(+this.dataset.cal,this.dataset.on==='1')};
+ const dv=el.querySelector('.dev');
+ if(dv&&localBase){
+  dv.querySelectorAll('[data-dev]').forEach(node=>{
+   const k=node.dataset.dev;
+   if(node.tagName==='SELECT'){
+    node.addEventListener('change',async()=>{
+     dev[k]=clamp(+node.value,0,3); saveDev();
+     await devCmd('/tunes','s='+dev.s+'&c='+dev.c+'&p='+dev.p);
+    });
+    return;
+   }
+   node.addEventListener('click',async()=>{
+    if(k==='light'){dev.light=dev.light?0:1;await devCmd('/light','on='+dev.light)}
+    else if(k==='beep'){
+     dev.beep=dev.beep?0:1;
+     emptySentAt=Date.now();
+     await devCmd('/beep','on='+dev.beep+(row&&row.empty_cm!=null?'&empty='+Math.round(row.empty_cm):''));
+    }
+    else if(k==='find'){await devCmd('/search')}
+    paint();
+   });
+  });
+ }
+}
+
+/* device card: light switch, beeper mode, find-box button, three sound pickers */
+function devBlock(){
+ const on=!!localBase;
+ const opt=(slot,sel)=>DEV[slot].map((n,i)=>`<option value="${i}"${i===sel?' selected':''}>${n}</option>`).join('');
+ return `<div class="dev">
+  <div class="dev-head"><b>Sensor device</b><small>${on?'Direct Wi-Fi':'Not reachable'}</small></div>
+  ${on?'':'<p class="msg">Turn the sensor on and open this page over <b>http://</b> (not https) to use these controls.</p>'}
+  <div class="dev-row">
+   <button class="btn out sm${dev.light?' on':''}" data-dev="light"${on?'':' disabled'}>${dev.light?'Light on':'Light off'}</button>
+   <button class="btn out sm${dev.beep?' on':''}" data-dev="beep"${on?'':' disabled'}>Beep mode ${dev.beep?'on':'off'}</button>
+   <button class="btn out sm" data-dev="find"${on?'':' disabled'}>Find box</button>
+  </div>
+  <label class="dev-sel"><span>Searching sound</span><select data-dev="s"${on?'':' disabled'}>${opt('s',dev.s)}</select></label>
+  <label class="dev-sel"><span>Connected sound</span><select data-dev="c"${on?'':' disabled'}>${opt('c',dev.c)}</select></label>
+  <label class="dev-sel"><span>Find-box sound</span><select data-dev="p"${on?'':' disabled'}>${opt('p',dev.p)}</select></label>
+  <p class="msg">Sounds and beep mode are saved on the sensor.</p>
+ </div>`;
 }
 
 /* ---------- data ---------- */

@@ -412,3 +412,15 @@ select:focus{border-color:var(--pri2);outline:none}
 #mapSeg{margin:0 0 12px}
 #v-map[data-tab=full] .map-count,#v-map[data-tab=full] .map-controls,#v-map[data-tab=full] .bento,#v-map[data-tab=full] .bin-list,#v-map[data-tab=full] #nearBtn,#v-map[data-tab=full] #mapMsg{display:none}
 #v-map[data-tab=map] #liveBins{display:none}
+/* v26: sensor device controls (light, buzzer, sounds) */
+.dev{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.dev-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
+.dev-head b{font-size:14px}.dev-head small{font-size:11px;color:var(--mute);font-weight:600}
+.dev-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.dev-row .btn{flex:1 1 30%;width:auto;min-width:0;padding:11px 12px;font-size:13px}
+.dev .btn.out.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.dev .btn[disabled]{opacity:.45}
+.dev-sel{display:grid;gap:4px;margin-bottom:8px}
+.dev-sel span{font-size:12px;font-weight:600;color:var(--mute);padding-left:5px}
+.dev-sel select{padding:10px 32px 10px 12px;font-size:14px}
+.dev .msg{margin:6px 0 0;font-size:12px}
